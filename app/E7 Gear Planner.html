@@ -1559,6 +1559,7 @@ table th input,table td input,table td select{font-family:"Segoe UI",Arial,sans-
   <li><b>Exclusive equipment:</b> goes through the EE list (the fourth icon on the left of the Inventory), about 2 minutes. Worn EEs are matched to their wearer by the portrait on the card, and the stat under the card is read, so every character's EE is set.</li>
 </ul>
 <p><b>Equipment Storage:</b> tick it to read the gear you keep in the game's storage (Inventory, the button at the bottom of the side bar). The bridge opens the storage, goes through each gear tab and only looks and scrolls. Stored pieces join your gear marked <b>In storage</b> and are used in builds like any unworn piece. When a build uses one, the gearer moves it to your inventory before equipping it, and it stays there afterwards, including after a step back. Reading the storage alone leaves the rest of your gear as it is. If a piece from a Fribbels file turns out to be in storage, the gearer finds it there too.</p>
+<p><b>Safety guard:</b> the bridge can never lock or unlock a piece, or press sell, extract, store, reset, Modify, Enhance, Manage or an expansion button. Every click is checked against those buttons first, on the Inventory, the Equip screen and the hero page pop-ups. A click that would land on one is refused and the run stops. If a locked piece ever shows as unlocked, the bridge stops and clicks nothing else. It reads every confirmation before pressing Confirm and refuses any that would sell, extract, reset, unlock, enhance or buy.</p>
 <p>Reading only artifacts or EEs keeps your gear as it is. Your first read always includes gear, artifacts and exclusive equipment, and <b>New gear only</b> becomes available after it. After you load new gear from Fribbels, a bar above the character panel offers <b>Read artifacts and EEs</b>, because Fribbels' files don't include all of them.</p>
 <p>Exclusive equipment reads keep a picture of each worn EE, and so does the character scan, so EEs show their own art in the character list, the equipment view and the character sheet.</p>
 <ul>
@@ -1888,14 +1889,18 @@ Epic Seven window</pre>
 <script type="application/json" id="changelogData">[
  {
   "v": "3.8",
-  "title": "Equipment Storage",
+  "title": "Equipment Storage and a gear safety guard",
   "items": [
    "Scan game > Read inventory has a new tick box, Equipment Storage. It opens the storage from the Inventory, reads every stored piece tab by tab (it only looks and scrolls), and adds them to your gear marked In storage. It can be read alone, without reading the rest of your gear again.",
    "Stored pieces count as unworn gear, so Best builds, Explore and the piece chooser use them like anything else in your inventory.",
    "Equip in game, batches and Step back take a stored piece out first: the bridge opens the Equipment Storage, finds the piece by its numbers and set, moves it to your inventory (choose, arrow, Confirm), then equips it as usual. A test run finds it without moving it.",
    "If a planned piece isn't in your inventory and the planner didn't know it was stored (gear loaded from Fribbels doesn't say where a piece is kept), the bridge looks in the Equipment Storage before reporting it as not found.",
    "A piece taken out stays in your inventory: stepping back takes it off the character but doesn't put it back into storage.",
-   "Enhancement levels below +15 (the orange badge) are now read from gear cards, instead of showing as +0."
+   "Enhancement levels below +15 (the orange badge) are now read from gear cards, instead of showing as +0.",
+   "Safety guard: the bridge checks every click before it is sent and refuses any that lands on a lock button, the sell, extract, store or reset icons, Modify or Enhance, Manage, or the inventory and storage expansion, in the Inventory, the Equip screen and the hero page pop-ups. A refused click stops the run and nothing is pressed.",
+   "The bridge also watches each piece's lock: if a piece that was locked ever shows as unlocked, it stops at once and clicks nothing else. Confirmation dialogs are read before Confirm, and any that mention selling, extracting, resetting, unlocking, enhancing or buying are refused.",
+   "When the game is on a screen that isn't the character screen, the bridge opens the top-right menu and picks Hero, as you would.",
+   "Equip in game runs in the background again: the game window is no longer brought to the front."
   ]
  },
  {

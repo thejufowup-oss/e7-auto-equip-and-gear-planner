@@ -32,6 +32,7 @@ changes, or put back single pieces.
 - **Equip in the game**: finds each piece, checks it matches exactly and equips it, with a test run that equips nothing
 - **Artifacts too**: equips the chosen artifact from your spare artifacts, or replaces the one that is on
 - **Equipment Storage**: reads the gear you keep in storage, uses it in builds, and takes a piece out before equipping it
+- **Safety guard**: every click is checked first, so the bridge can never lock or unlock a piece or press sell, extract, store, reset, Modify, Enhance or Manage; it stops at once if a locked piece ever shows as unlocked
 - **Batches**: queue several characters, fill slots others lose, swap single pieces
 - **Choose pieces yourself** from the equipment card, with filters for up to four substats
 - **Scans from the game**: your whole inventory, new gear only, artifacts, exclusive equipment, or one character's gear, artifact, EE and stats

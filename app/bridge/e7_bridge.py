@@ -149,6 +149,9 @@ VK_F8 = 0x77
 BACKGROUND = '--mouse' not in sys.argv
 
 
+import gear_guard as guard
+
+
 class Stop(Exception):
     pass
 
@@ -557,10 +560,14 @@ class Game:
                   .2 - (time.time() - Frame.last))                        # and a click right after a capture
         if gap > 0:
             time.sleep(gap)
-        self.last_click = time.time()
         self.check()
         if not (0 <= x < self.size[0] and 0 <= y < self.size[1]):
             raise Stop(f'Target {x},{y} is outside the game window.')
+        self.guard(x, y)
+        gap = .2 - (time.time() - Frame.last)                     # the guard's capture: keep the same distance
+        if gap > 0:
+            time.sleep(gap)
+        self.last_click = time.time()
         if BACKGROUND:
             for dx in (-2, 0):                           # arrive like a real pointer does
                 self.post_mouse(WM_MOUSEMOVE, x + dx, y); time.sleep(.02)
@@ -608,11 +615,57 @@ class Game:
 
     def press(self, name, times=1):
         self.check()
+        if str(name).lower() in ('enter', 'return', 'space', 'delete'):
+            raise Stop(f'Refused to press {name}: it could confirm something in the game.')
         if not BACKGROUND:
             self.front()
         vk = VK[name]
         for _ in range(max(1, min(int(times), 60))):
             self._key(vk=vk); time.sleep(.03); self._key(vk=vk, flags=KEYEVENTF_KEYUP); time.sleep(.03)
+
+    # ---- gear guard: never lock, unlock, sell, extract, store, reset or modify a piece ----
+    def _rgb_frame(self, frame):
+        kx, ky = self.size[0] / guard.FRAME_W, self.size[1] / guard.FRAME_H
+        def rgb_of(box, step=1):
+            b = (round(box[0] * kx), round(box[1] * ky), round(box[2] * kx), round(box[3] * ky))
+            return frame.rgb(b, max(1, round(step * kx)))[2]
+        return rgb_of
+
+    def lock_watch(self):
+        """Stop if a piece that was locked before the last click now shows as unlocked."""
+        now = guard.lock_states(self._rgb_frame(Frame(self.hwnd)))
+        flipped = guard.unlocked_since(getattr(self, 'locks_before', None), now)
+        self.locks_before = now
+        if flipped:
+            raise Stop(f'Safety guard: a piece of gear in the {flipped[0]} now shows as unlocked, so I stopped and will not click '
+                       'anything else. Check that piece in the game and lock it again.')
+
+    def guard(self, x, y, watch=True):
+        """Refuse a click on any button that could change a piece (raises Stop before anything is sent)."""
+        if watch:
+            self.lock_watch()
+        fx, fy = x * guard.FRAME_W / self.size[0], y * guard.FRAME_H / self.size[1]
+        if not guard.hits(fx, fy):
+            return
+        screen = guard.screen_of(self.title_text())
+        words = None
+        if any(kind == 'word' for sc, _, kind in guard.hits(fx, fy) if sc == screen):
+            r = 40 * self.size[0] / guard.FRAME_W
+            words = [t[0] for t in self.read((round((x - 2 * r) / self.sx), round((y - r / 2) / self.sy),
+                                              round((x + 2 * r) / self.sx), round((y + r / 2) / self.sy)))]
+        why = guard.refused(screen, fx, fy, words)
+        if why:
+            raise Stop(f'Safety guard: refused a click on the {why} ({screen} screen). Nothing was pressed. '
+                       'The bridge never locks, unlocks, sells, extracts, stores, resets or modifies gear.')
+
+    def confirm_ok(self, flow, allow=()):
+        """Read a confirmation dialog before pressing Confirm / OK / Yes; refuse one that changes a piece."""
+        text = self.text(CONFIRM_AREA)
+        bad = guard.dialog_refused(text, allow)
+        if bad:
+            raise Stop(f'Safety guard: {flow}: the game asked to confirm something that mentions "{bad}", so I '
+                       f'did not confirm. The dialog reads "{text[:120]}". Close it in the game.')
+        return text
 
     def click(self, point, wait=0.0):
         self.click_client(*self.p(point))
@@ -621,6 +674,8 @@ class Game:
     def drag_client(self, x1, y1, x2, y2, ms=1200, hold=.06):
         """hold: seconds to keep the button down at the end, so lists stop instead of coasting."""
         self.check()
+        self.guard(x1, y1)
+        self.guard(x2, y2, watch=False)
         if BACKGROUND:
             ms = max(200, min(500, ms))          # the Refresher's tested range for posted drags
             steps = max(6, ms // 16)
@@ -1059,7 +1114,7 @@ MENU_WORDS = {'friends', 'guild', 'reputation', 'recruit', 'workshop', 'waiting'
 TOP_MENU = (2794, 74)                        # the grid button, top right (an X while the panel is open)
 TOP_INVENTORY = (2399, 74)                   # the backpack, top right: opens the Inventory
 BACK_ARROW = (84, 76)                        # "<" at the top left of every screen that has a title
-USER_STOP_WORDS = ('f8', 'stopped', 'mouse', 'minimized', 'resized', 'closed', 'focus', '16:9', 'window is only')
+USER_STOP_WORDS = ('safety guard', 'f8', 'stopped', 'mouse', 'minimized', 'resized', 'closed', 'focus', '16:9', 'window is only')
 
 
 def user_stop(error):
@@ -1121,6 +1176,18 @@ class Nav:
             where = self.screen()
         return where
 
+    def menu_hero(self):
+        """With the top-right menu open: click "Hero" in it. False if it isn't there."""
+        g = self.game
+        spot = None
+        for word in ('Hero', 'Heroes'):
+            spot = spot or g.find_word(MENU_PANEL, word)
+        if not spot:
+            return False
+        self.say('Opening the hero screen from the menu')
+        g.click_client(*spot); time.sleep(4.0)
+        return True
+
     def to(self, target):
         """Go to 'lobby', 'heroes' (the character screen) or 'inventory' from wherever the game is."""
         g, names = self.game, {'lobby': 'the lobby', 'heroes': 'the character screen', 'inventory': 'the Inventory'}
@@ -1131,8 +1198,14 @@ class Nav:
                 return
             if step == 0:
                 self.say(f'Going to {names[target]}')
+            if where == 'menu' and target == 'heroes' and self.menu_hero():
+                continue
             if where == 'menu':
                 g.click(TOP_MENU, 1.5)                                   # close the panel
+            elif target == 'heroes' and where in ('inventory', 'storage', 'equip', 'titled', 'unknown'):
+                g.click(TOP_MENU, 1.8)                                   # the grid button, top right, then "Hero"
+                if not self.menu_hero():
+                    g.click(ref(BACK_ARROW), 3.0)
             elif where == 'lobby':
                 if target == 'heroes':
                     spot = g.find_word(LOBBY_BAR, 'Hero')
@@ -1248,6 +1321,23 @@ class Gearer:
 
     # -- getting to the hero --
     def open_hero(self):
+        try:
+            return self._open_hero()
+        except Stop as error:
+            if user_stop(error) or getattr(self, 'via_menu', False):
+                raise
+            # The game may be on a hero page that isn't the character screen (one opened from elsewhere): start
+            # again from the top-right menu's "Hero", as a person would.
+            self.via_menu = True
+            self.say(f'{str(error)[:60]} Trying again from the menu')
+            g, nav = self.game, Nav(self.game, self.say)
+            if nav.screen() != 'menu':
+                g.click(TOP_MENU, 1.8)
+            if not nav.menu_hero():
+                raise
+            return self._open_hero()
+
+    def _open_hero(self):
         ok, title = self.on_hero_page()
         if ok:
             return
@@ -1432,6 +1522,7 @@ class Gearer:
             raise Stop(f'{name}: after Unequip the screen reads "{g.text(CONFIRM_AREA)[:120]}".')
         if seen.get('spot'):
             self.look()
+            g.confirm_ok(name)
             g.click_client(*seen['spot'])
             time.sleep(1.0)
             if not self.wait_for(lambda: self.on_hero_page()[0] and not popup_open(), 5.0):
@@ -1620,6 +1711,7 @@ class Gearer:
             if spot is None:
                 raise Stop(f'{name}: after Equip the screen reads "{title}".')
             self.look()
+            self.game.confirm_ok(name)
             self.game.click_client(*spot)
             time.sleep(1.0)
             self.wait_for(lambda: self.on_hero_page()[0], 4.0)
@@ -1810,6 +1902,7 @@ class Gearer:
             raise Stop(f'Artifact: after Unequip the screen reads "{g.text(CONFIRM_AREA)[:120]}".')
         if seen.get('spot'):
             self.look()
+            g.confirm_ok('Artifact unequip')
             g.click_client(*seen['spot']); time.sleep(1.0)
             if not self.wait_for(lambda: self.on_hero_page()[0] and not popup_open(), 5.0):
                 raise Stop(f'Artifact: after confirming, the screen reads "{g.text(CONFIRM_AREA)[:120]}".')
@@ -1840,6 +1933,7 @@ class Gearer:
             if spot is None:
                 raise Stop(f'Artifact: after Equip the screen reads "{title}".')
             self.look()
+            g.confirm_ok('Artifact equip')
             g.click_client(*spot); time.sleep(1.0)
             self.wait_for(lambda: self.on_hero_page()[0], 4.0)
             ok, title = self.on_hero_page()
@@ -1919,6 +2013,9 @@ class Gearer:
             if spot is None:
                 raise Stop(f'{name}: the game did not ask to confirm the move (the inventory may be full).')
             self.look()
+            text = letters(g.confirm_ok(name)); self.say(f'{name}: the game asks: {g.text(CONFIRM_AREA)[:80]}', i)
+            if 'inventory' not in text and 'move' not in text:
+                raise Stop(f'{name}: the confirmation does not mention moving to the inventory, so I did not confirm.')
             g.click_client(*spot); time.sleep(1.5)
             end = time.time() + 5
             while time.time() < end and (g.find_word(CONFIRM_AREA, 'Confirm') or 'storage' not in letters(g.title_text())):
@@ -1958,7 +2055,7 @@ class Gearer:
     def run(self):
         self.say('Starting')
         self.check_window()
-        self.game.need_focus = bool(self.plan.get('focus', True))
+        self.game.need_focus = bool(self.plan.get('focus', False))
         if self.game.need_focus and user.GetForegroundWindow() != self.game.hwnd:
             self.game.front(); time.sleep(1.0)
         stored = [(i, s) for i, s in enumerate(self.plan.get('slots', [])) if s.get('storage') and not s.get('unequip')]
@@ -2006,8 +2103,10 @@ class Gearer:
                     if not self.recover(error):
                         raise
             self.slots[i]['secs'] = round(time.time() - started)
+        self.game.lock_watch()                           # the last click's result: nothing unlocked
         stats = tokens(self.game.read(HERO_STATS))
         self.reset_roster()
+        self.game.lock_watch()
         self.say('Finished')
         return {'slots': self.slots, 'stats': stats}
 
@@ -2843,6 +2942,12 @@ def run_actions(game, actions):
         kind, args = action[0], action[1:]
         if kind == 'click':   # ["click", x, y] or ["click", x, y, hold_seconds]
             game.click_client(int(args[0]), int(args[1]), min(max(float(args[2]), .03), 1.5) if len(args) > 2 else .08)
+        elif kind == 'guardtest':   # ["guardtest", x, y]: would the guard allow a click here? Nothing is clicked.
+            try:
+                game.guard(int(args[0]), int(args[1]))
+                log.append({'guard': [args[0], args[1]], 'allowed': True})
+            except Stop as error:
+                log.append({'guard': [args[0], args[1]], 'allowed': False, 'why': str(error)[:160]})
         elif kind == 'drag':
             game.drag_client(*[int(v) for v in args[:4]], int(args[4]) if len(args) > 4 else 1200,
                              float(args[5]) if len(args) > 5 else .06)   # ["drag", x1, y1, x2, y2, ms, hold_seconds]
