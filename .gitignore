@@ -32,3 +32,6 @@ __pycache__/
 
 # numpy and Pillow installers: shipped in the release zip, not kept in the repository
 app/deps/
+
+# The files an update replaced, kept so it can be undone
+previous/

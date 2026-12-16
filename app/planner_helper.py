@@ -806,6 +806,83 @@ def stop_equip():
 
 
 SCAN = Scan()
+
+
+# ---------- Updates from the project's GitHub releases (updater.py does the work) ----------
+import updater  # noqa: E402
+
+
+class Updates:
+    """check: asks GitHub (only when the planner asks). install: downloads and checks the release, then the helper
+    stops with code 75 so "Start E7 planner.bat" can copy it in while nothing is running, and starts it again."""
+    RESTART_CODE = 75
+
+    def __init__(self):
+        self.state, self.message, self.info, self.got, self.total = 'idle', '', None, 0, 0
+        self.lock = threading.Lock()
+        self.just_updated = None            # {version, from} once, after an update
+        self.rolled_back = updater.rolled_back()
+
+    def status(self):
+        i = self.info or {}
+        return {'state': self.state, 'message': self.message, 'current': updater.current_version(),
+                'latest': i.get('latest'), 'available': bool(i.get('available')), 'notes': i.get('notes', ''),
+                'page': i.get('page') or updater.RELEASES_PAGE, 'error': i.get('error'), 'size': (i.get('zip') or {}).get('size', 0),
+                'got': self.got, 'total': self.total, 'launcher': bool(os.environ.get('E7_LAUNCHER')),
+                'justUpdated': self.just_updated, 'rolledBack': self.rolled_back}
+
+    def check(self, force):
+        if self.state in ('downloading', 'restarting'):
+            return self.status()
+        self.state, self.message = 'checking', ''
+        self.info = updater.check(force)
+        self.state = 'idle'
+        if self.info.get('available'):
+            log(f'Update available: version {self.info["latest"]} (this is {self.info["current"]}).')
+        return self.status()
+
+    def busy_reason(self):
+        if SCAN.state == 'scanning':
+            return 'A Fribbels scan is running. Finish it first.'
+        if INV.state in ('capturing', 'reading'):
+            return 'A gear scan is running. Let it finish first.'
+        if bridge_status().get('busy'):
+            return 'The bridge is busy in the game. Let it finish first.'
+        return ''
+
+    def install(self):
+        with self.lock:
+            if self.state in ('downloading', 'restarting'):
+                return False, 'The update is already being installed.'
+            if not (self.info or {}).get('available'):
+                return False, 'Check for updates first.'
+            why = self.busy_reason()
+            if why:
+                return False, why
+            self.state, self.message, self.got, self.total = 'downloading', '', 0, (self.info.get('zip') or {}).get('size', 0)
+        threading.Thread(target=self._install, daemon=True).start()
+        return True, ''
+
+    def _progress(self, got, total):
+        self.got, self.total = got, total or self.total
+
+    def _install(self):
+        try:
+            version = updater.stage(self.info, self._progress)
+        except Exception as e:
+            self.state, self.message = 'error', str(e)
+            log('Update not installed: ' + str(e))
+            return
+        if not os.environ.get('E7_LAUNCHER'):
+            # Started some other way: the files go in the next time "Start E7 planner.bat" runs.
+            self.state, self.message = 'staged', f'Version {version} is ready. Close this helper and run "Start E7 planner.bat" to finish.'
+            return
+        self.state, self.message = 'restarting', f'Installing version {version}. The planner reloads in a moment.'
+        log(f'Version {version} downloaded and checked. Restarting to install it...')
+        threading.Timer(1.5, lambda: os._exit(self.RESTART_CODE)).start()
+
+
+UPDATES = Updates()
 LAST_CONTACT = [0.0]
 
 
@@ -1047,6 +1124,8 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.dirname(os.path.abspath(path)) == HERE and os.path.exists(path):
                 with open(path, encoding='utf-8') as f:
                     return self._send_html(f.read())
+        if self.path == '/update/status':
+            return self._send(200, UPDATES.status())
         if self.path == '/custom':                     # characters and artifacts you added yourself
             import custom_data
             return self._send(200, custom_data.load())
@@ -1059,7 +1138,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {'data': d['data'], 'time': d['time'], 'importedAt': d.get('importedAt'), 'path': SETTINGS_FILE,
                                     'importWanted': time.time() - IMPORT_WANTED[0] < 300})
         if self.path == '/status':
-            return self._send(200, {'app': 'e7-planner-helper', 'version': VERSION, 'scanner': SCANNER, 'saves': SAVES,
+            return self._send(200, {'app': 'e7-planner-helper', 'version': VERSION, 'appVersion': updater.current_version(), 'scanner': SCANNER, 'saves': SAVES,
                                     'scan': SCAN.info(), 'settings': SETTINGS_FILE})
         if self.path == '/scan':
             return self._send(200, SCAN.info())
@@ -1131,6 +1210,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, dict(custom_data.read(req), ok=True))
             except Exception as error:
                 return self._send(200, {'ok': False, 'error': str(error)})
+        if self.path in ('/update/check', '/update/install'):
+            length = min(self._clen(), 10000)
+            body = self.rfile.read(length).decode('utf-8', 'replace') if length else ''
+            try:
+                req = _obj(body) if body.strip() else {}
+            except ValueError:
+                req = {}
+            if self.path == '/update/check':
+                return self._send(200, dict(UPDATES.check(bool(req.get('force'))), ok=True))
+            ok, msg = UPDATES.install()
+            return self._send(200 if ok else 409, dict(UPDATES.status(), ok=ok, error=msg or None))
         if self.path == '/window':
             return self._send(200, {'ok': open_window()})
         if self.path == '/open-import':          # the planner page in the default browser, to send its saved settings over
@@ -1187,7 +1277,13 @@ def main():
     except OSError:
         print(f'Port {PORT} is busy: the helper is probably already running in another window.')
         return
-    print(f'E7 Gear Planner helper v{VERSION}')
+    done = updater.confirm()                 # listening: an update that just went in worked
+    if done:
+        UPDATES.just_updated = {'version': done.get('version'), 'from': done.get('from')}
+        log(f'Updated to version {done.get("version")}.')
+    if UPDATES.rolled_back:
+        log(f'The update to {UPDATES.rolled_back.get("from")} did not start, so version {UPDATES.rolled_back.get("to")} was put back.')
+    print(f'E7 Gear Planner {updater.current_version()} (helper v{VERSION})')
     print('Fribbels scanner: ' + (SCANNER or 'NOT FOUND (scanning will not work until Fribbels is installed)'))
     print('Gear is saved to: ' + SAVES)
     print('Your planner settings are saved to: ' + SETTINGS_FILE)

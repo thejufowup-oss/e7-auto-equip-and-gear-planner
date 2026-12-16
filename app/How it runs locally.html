@@ -38,13 +38,14 @@ pre{background:var(--well);border:1px solid var(--line);border-radius:6px;paddin
   <p><b>In short:</b> the planner is a web page on your PC, shown in its own window (Microsoft Edge's app mode, part of Windows) by the helper, or opened from its file in any browser. It talks only to a small helper program on the same PC (<code>127.0.0.1</code>, which can't be reached from other computers). The helper and the bridge read and click in the game window using standard Windows features. Your gear, settings and scans stay in your planner folder and your browser.</p>
 </div>
 
-<h2>The four parts</h2>
+<h2>The five parts</h2>
 <table>
   <tr><th>Part</th><th>What it is</th><th>What it does</th></tr>
   <tr><td><b>E7 Gear Planner.html</b></td><td>A single web page in your folder. The helper serves it to its own window at <code>http://127.0.0.1:8765/</code>; it also opens as a file (<code>file://</code>)</td><td>All the planning: character data, stat maths, build searches, the interface. Its fonts, icons, portraits, character and artifact data are built into the file. The only things it loads from the internet are character illustrations and artifact pictures from e7codex.com (see below); without internet it shows the portrait instead.</td></tr>
   <tr><td><b>Planner helper</b> (<code>planner_helper.py</code>)</td><td>A small Python program, listening on <code>127.0.0.1:8765</code></td><td>Lets the page do things a web page can't: keep your settings in a file, open the planner's window, read your gear files, start scans and equip runs, read the inventory screenshots, keep pictures of your artifacts and EEs, draw the character sheet picture when the browser can't, and fetch a character's illustration when the browser can't. It only accepts requests from pages on this computer.</td></tr>
   <tr><td><b>Bridge</b> (<code>app\bridge\e7_bridge.py</code>)</td><td>A Python program running as administrator</td><td>Takes pictures of the game window and clicks in it. It runs as administrator only because the game does, and Windows doesn't let a normal program click in an administrator window.</td></tr>
-  <tr><td><b>Start E7 planner.bat</b></td><td>A Windows batch file</td><td>Starts the helper and the bridge, opens the planner's window, and installs numpy and Pillow from the included <code>app\deps</code> folder the first time.</td></tr>
+  <tr><td><b>Start E7 planner.bat</b></td><td>A Windows batch file</td><td>Starts the helper and the bridge, opens the planner's window, and installs numpy and Pillow from the included <code>app\deps</code> folder the first time. When you choose to update, it puts the new files in while the helper is stopped.</td></tr>
+  <tr><td><b>Updater</b> (<code>app\updater.py</code>)</td><td>Part of the helper</td><td>Checks the project's releases on GitHub for a newer version, and downloads, checks and installs it when you choose Update. See <a href="#updates">Updates</a> below.</td></tr>
 </table>
 
 <h2>How they talk to each other</h2>
@@ -71,16 +72,18 @@ Epic Seven window</pre>
 <ul>
   <li>No accounts, sign-ins or licence checks.</li>
   <li>No analytics, telemetry, crash reports or usage statistics.</li>
-  <li>No automatic update checks or downloads.</li>
+  <li>No update is ever downloaded or installed unless you choose <b>Update</b>. The only automatic thing is a check for a newer version when the planner opens, which you can turn off (see <a href="#updates">Updates</a>).</li>
   <li>No adverts, tracking pixels, web fonts, or scripts from other sites. The page works with your internet unplugged; only the pictures from e7codex.com are missing then.</li>
   <li>No uploading of your gear, characters or settings, except in the optional Fribbels' capture described below.</li>
   <li>No reading or changing the game's memory or files. The game's network traffic is only touched by the optional Fribbels' capture.</li>
 </ul>
 
-<h2>When the internet is used, and only if you ask</h2>
-<p>This is the complete list. Each one is optional and starts only from something you do.</p>
+<h2>When the internet is used</h2>
+<p>This is the complete list. The update check runs when the planner opens unless you turn it off; everything else starts only from something you do.</p>
 <table>
   <tr><th>When</th><th>What goes out</th><th>How to avoid it</th></tr>
+  <tr><td><b>When the planner opens</b> (the update check)</td><td>The helper asks GitHub's public API (<code>api.github.com</code>) about the newest release of this project: one small request, no account, nothing about you or your gear. The answer is reused for six hours. <b>Help &gt; Check for updates</b> and <b>Check now</b> ask again.</td><td>Turn off <b>Settings &gt; Check for updates automatically</b>. Then the planner only checks when you ask.</td></tr>
+  <tr><td><b>Update and restart</b></td><td>The helper downloads the release zip and its checksum file from the project's GitHub releases (<code>github.com</code> and GitHub's download servers).</td><td>Don't choose Update. You can also download a release yourself from the releases page.</td></tr>
   <tr><td><b>First start, only if the bundled numpy and Pillow don't fit your Python version</b></td><td>Python's own installer (<code>pip</code>) downloads numpy and Pillow from the Python Package Index, the standard source for Python packages.</td><td>Use Python 3.11 to 3.14: the bundled copies install with no internet.</td></tr>
   <tr><td><b>First start, only if Python is missing and you answer Yes</b></td><td>Windows' own installer (<code>winget</code>) downloads Python from Microsoft's package source. If you answer No, the python.org download page opens in your browser instead.</td><td>Install Python yourself beforehand.</td></tr>
   <tr><td><b>Scan game &gt; Use Fribbels' capture instead</b></td><td>Fribbels' scanner (from the Fribbels optimizer you installed) records the game's traffic while you log in. The helper sends that recording to Fribbels' decoding service, as Fribbels' own importer does, and gets your gear back.</td><td>Use <b>Read inventory</b> instead. It reads the screens on your PC and sends nothing anywhere.</td></tr>
@@ -90,6 +93,17 @@ Epic Seven window</pre>
 <div class="box">
   <p>Planning, searching, equipping, character scans, inventory scans, batch equipping, config files and the character sheet use no internet, apart from the pictures above.</p>
 </div>
+
+<h2 id="updates">Updates</h2>
+<p>New versions are published as releases on <a href="https://github.com/thejufowup-oss/e7-auto-equip-and-gear-planner/releases">the project's GitHub page</a>. The planner can install one for you.</p>
+<ol>
+  <li><b>Check.</b> When the planner opens, the helper asks GitHub whether there's a newer release. If there is, an <b>Update to …</b> button appears next to the version number. Turn this off with <b>Settings &gt; Check for updates automatically</b>; <b>Help &gt; Check for updates</b> still works.</li>
+  <li><b>Choose.</b> The button shows what's new. Nothing is downloaded until you press <b>Update and restart</b>, and the planner won't start while a scan or an equip run is going.</li>
+  <li><b>Download and check.</b> The helper downloads the release zip and its <code>SHA256SUMS.txt</code> from GitHub only (it refuses any other address, and anything not over HTTPS). It installs nothing unless the zip's SHA-256 checksum matches. The zip is unpacked into <code>%LOCALAPPDATA%\E7 Gear Planner\update</code>, not into your planner folder.</li>
+  <li><b>Install.</b> The helper closes, and <b>Start E7 planner.bat</b> copies in only the files that changed. Each file it replaces is saved first in the <code>previous</code> folder. A new helper window opens and the planner page reloads. If the bridge's own file changed, it reloads too; Windows may ask about the bridge again.</li>
+  <li><b>Undo if it fails.</b> If the new helper doesn't start, the start file puts the previous files back and starts the old version, and the planner tells you. To undo by hand, run <code>py app\updater.py --rollback .</code> in the planner folder.</li>
+</ol>
+<p>Your gear, inventory reads, scans, pictures, settings and your own characters are never replaced or removed by an update. The checksum shows the download arrived exactly as it was published on GitHub; as with any download, it can't protect you if the project's GitHub account itself was taken over, so only update from a project you trust.</p>
 
 <h2>What is stored, and where</h2>
 <table>
@@ -102,6 +116,8 @@ Epic Seven window</pre>
   <tr><td>A config you saved (gear, characters and every setting in one file)</td><td>Wherever you save it, usually your Downloads folder. A loaded config is kept with your settings until you load Fribbels or scan again.</td></tr>
   <tr><td>Inventory scan screenshots</td><td><code>app\bridge\scan</code></td></tr>
   <tr><td>Bridge working files (command, result, progress, heartbeat, last screenshot)</td><td><code>app\bridge\cmd.json</code>, <code>result.json</code>, <code>progress.json</code>, <code>status.json</code>, <code>shot.jpg</code></td></tr>
+  <tr><td>The last update check, and an update waiting to be installed</td><td><code>%LOCALAPPDATA%\E7 Gear Planner\update</code></td></tr>
+  <tr><td>The files the last update replaced, so it can be undone</td><td><code>previous</code>, in the planner folder</td></tr>
   <tr><td>Fribbels' capture results (optional)</td><td><code>app\scans</code>, and <code>gear.txt</code> in Fribbels' save folder</td></tr>
   <tr><td>The <code>e7planner:</code> link that lets the planner's Start the helper button run the start file</td><td><code>HKEY_CURRENT_USER\Software\Classes\e7planner</code> (your Windows account only)</td></tr>
 </table>
@@ -116,9 +132,9 @@ Epic Seven window</pre>
 
 <h2>Check it yourself</h2>
 <ul>
-  <li><b>Read the code.</b> Everything is plain text: Python, a batch file, a PowerShell script and one HTML file. Search for <code>http</code> or <code>urllib</code> to find every place the internet could be used. In the helper that is the Fribbels' capture and downloading an illustration from e7codex.com; in the page, the e7codex.com picture addresses.</li>
-  <li><b>Watch connections.</b> Open Resource Monitor (<code>resmon</code>), go to <b>Network</b>, and watch <code>python.exe</code> while you plan, scan and equip. You'll only see <code>127.0.0.1</code>, plus e7codex.com when the helper fetches an illustration.</li>
-  <li><b>Block it.</b> Add a Windows Firewall rule that blocks outbound connections for Python, or unplug your internet. Everything except the optional items above keeps working.</li>
+  <li><b>Read the code.</b> Everything is plain text: Python, a batch file, a PowerShell script and one HTML file. Search for <code>http</code> or <code>urllib</code> to find every place the internet could be used. In the helper that is the Fribbels' capture, downloading an illustration from e7codex.com, and <code>updater.py</code>; in the page, the e7codex.com picture addresses.</li>
+  <li><b>Watch connections.</b> Open Resource Monitor (<code>resmon</code>), go to <b>Network</b>, and watch <code>python.exe</code> while you plan, scan and equip. You'll only see <code>127.0.0.1</code>, plus e7codex.com when the helper fetches an illustration, and GitHub for the update check and updates.</li>
+  <li><b>Block it.</b> Add a Windows Firewall rule that blocks outbound connections for Python, or unplug your internet. Everything except the items above keeps working; the update check just says it couldn't reach GitHub.</li>
 </ul>
 
 <h2>Good to know</h2>

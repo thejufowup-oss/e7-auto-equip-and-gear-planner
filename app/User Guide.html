@@ -343,7 +343,7 @@ th{color:var(--muted);font-weight:600}
 </ul>
 
 <h2 id="display">Display and accessibility</h2>
-<p>The ☀ button in the top bar switches to light mode (☾ goes back to the dark look). <b>Display</b> opens more options: size, keep one size, higher contrast, reduced motion, a strong keyboard focus outline, colour-blind friendly colours, a wider font, more line spacing, and underlined links. They're saved with your other settings.</p>
+<p>The ☀ button in the top bar switches to light mode (☾ goes back to the dark look). <b>Settings</b> opens more options: size, keep one size, higher contrast, reduced motion, a strong keyboard focus outline, colour-blind friendly colours, a wider font, more line spacing, and underlined links, plus the <a href="#update">update</a> options. They're saved with your other settings.</p>
 <p>The planner <b>scales with its window</b>. Its layout is made for windows about 1400 to 1900 pixels wide: in a smaller window everything shrinks (down to 70%) instead of being squeezed or cut off, and on a large screen everything grows (up to 160%) instead of leaving empty space. <b>Size</b> makes it smaller or bigger on top of that, and <b>Keep one size</b> turns the scaling off. Ctrl and + or − zooms too, as in any browser.</p>
 
 <h2 id="formulas">How numbers are worked out</h2>
@@ -386,16 +386,23 @@ th{color:var(--muted);font-weight:600}
   <li><b>Python packages:</b> numpy and Pillow, installed into your Python the first time you start.</li>
   <li><b>Python itself</b>, only if it was missing and you said yes to installing it with winget.</li>
   <li><b>A link type</b> called <code>e7planner:</code> for your Windows account, so the planner's <b>Start the helper</b> button can run <b>Start E7 planner.bat</b>. It's stored under <code>HKEY_CURRENT_USER\Software\Classes\e7planner</code>.</li>
-  <li><b>The settings file and the planner window's profile</b> in <code>%LOCALAPPDATA%\E7 Gear Planner</code>.</li>
+  <li><b>The settings file, the planner window's profile and the update check</b> in <code>%LOCALAPPDATA%\E7 Gear Planner</code>.</li>
   <li><b>Files in the <code>app</code> folder:</b> <code>inventory.json</code>, the scan screenshots in <code>bridge\scan</code>, and the bridge's working files (<code>cmd.json</code>, <code>result.json</code>, <code>progress.json</code>, <code>status.json</code>, <code>shot.jpg</code>).</li>
 </ul>
 <p>Nothing else is installed, and nothing runs when the planner's windows are closed.</p>
 
 <h2 id="update">Updating and removing it</h2>
-<h3>Updating</h3>
+<h3>Updating from the planner</h3>
+<ol class="steps">
+  <li>When a new version is out, an <b>Update to …</b> button appears next to the version number at the top left. You can also use <b>Help &gt; Check for updates</b>.</li>
+  <li>The button shows what's new. Press <b>Update and restart</b>. The planner downloads the release from GitHub, checks it, and restarts the helper to put it in. The page reloads by itself, and Windows may ask about the bridge again.</li>
+  <li>If the new version doesn't start, the old one is put back and the bell tells you.</li>
+</ol>
+<p>The planner checks for a new version each time it opens. To stop that, turn off <b>Settings &gt; Check for updates automatically</b>; checking from the Help menu still works. Nothing is downloaded until you press Update. The files an update replaced are kept in the <code>previous</code> folder. <a href="How it runs locally.html#updates">How it runs locally</a> explains each step.</p>
+<h3>Updating by hand</h3>
 <ol class="steps">
   <li>Close the helper and bridge windows.</li>
-  <li>Copy the new files over the old folder, replacing them. Keep <code>app\inventory.json</code> and <code>app\bridge\scan</code> if you want to keep your last scan.</li>
+  <li>Download the newest zip from the releases page and copy its files over the old folder, replacing them. Your <code>app\inventory.json</code>, <code>app\icons.json</code> and scans aren't in the zip, so they stay.</li>
   <li>Start <b>Start E7 planner.bat</b> again.</li>
 </ol>
 <p>Your settings, reservations and batch are in the settings file in <code>%LOCALAPPDATA%\E7 Gear Planner</code>, so they survive updates, moving the folder and using a different browser. Your gear is reloaded from your files or a scan.</p>
@@ -417,6 +424,8 @@ th{color:var(--muted);font-weight:600}
   <tr><td>app\How it runs locally.html</td><td>How each part runs on your PC, and the optional steps that use the internet.</td></tr>
   <tr><td>app\README.txt</td><td>A short quick start.</td></tr>
   <tr><td>app\planner_helper.py</td><td>The helper the planner talks to.</td></tr>
+  <tr><td>app\updater.py, app\VERSION</td><td>Checks for, downloads, checks and installs new versions, and undoes an update that doesn't start.</td></tr>
+  <tr><td>previous\</td><td>Created by an update: the files it replaced, so it can be undone.</td></tr>
   <tr><td>app\inv_reader.py, app\inv_templates.json</td><td>Read the inventory screenshots.</td></tr>
   <tr><td>app\sheet_render.py, app\fonts\</td><td>Draws the character sheet picture when the browser blocks it (in Segoe UI, or Barlow, SIL Open Font License, where Segoe UI is missing).</td></tr>
   <tr><td>app\fribbels_convert.py</td><td>Turns Fribbels' capture into gear data.</td></tr>

@@ -4,6 +4,9 @@ rem   0. checks for Python 3 and installs numpy + Pillow from app\deps the first
 rem   1. the bridge (its own window, as administrator, because the game runs as admin)
 rem   2. the planner helper in this window
 rem   3. opens the planner in its own window (Microsoft Edge's app mode, which is part of Windows)
+rem   4. installs an update you chose in the planner: the helper stops with code 75, this file copies
+rem      the checked release in (app\updater.py) and starts again. If the new helper doesn't start,
+rem      the previous version is put back.
 rem Paths go to PowerShell through environment variables and stay out of ( ) blocks,
 rem so folders such as "E7-Gear-Planner(1)" or names with ' or & still work.
 title E7 Gear Planner helper
@@ -48,6 +51,12 @@ echo Try running this in a terminal:  %PY% -m pip install numpy pillow
 echo.
 :depsok
 
+rem An update downloaded earlier and not installed yet goes in now, before anything starts.
+set "NEXT="
+if defined FROMLINK set "NEXT=--from-link"
+%PY% "%APP%\updater.py" --has-staged >nul 2>nul && goto applyupdate
+%PY% "%APP%\updater.py" --finish "%E7_ROOT%." >nul 2>nul
+
 rem Let the planner's "Start the helper" button run this file (e7planner: links, for this Windows user only).
 reg add "HKCU\Software\Classes\e7planner" /ve /d "URL:E7 Gear Planner" /f >nul
 reg add "HKCU\Software\Classes\e7planner" /v "URL Protocol" /d "" /f >nul
@@ -74,11 +83,23 @@ exit /b
 
 :runhelper
 rem The helper serves the planner and opens its window once it is listening.
+set "E7_LAUNCHER=1"
 if defined FROMLINK %PY% "%APP%\planner_helper.py" --no-open
 if not defined FROMLINK %PY% "%APP%\planner_helper.py" --window
+set "HCODE=%errorlevel%"
+rem 75: you chose Update in the planner, and the release is downloaded and checked.
+set "NEXT=--from-link"
+if "%HCODE%"=="75" goto applyupdate
+rem The helper stopped with an error straight after an update: put the previous version back and start that.
+if not "%HCODE%"=="0" %PY% "%APP%\updater.py" --rollback-if-unconfirmed "%E7_ROOT%." && start "E7 Gear Planner helper" "%E7_ROOT%Start E7 planner.bat" --from-link && exit
 echo.
 pause
 exit /b
+
+:applyupdate
+rem All on one line on purpose: the update can replace this file, and Windows reads a batch file
+rem line by line while it runs. The new copy of this file then starts in a fresh window.
+%PY% "%APP%\updater.py" --apply "%E7_ROOT%." & timeout /t 2 >nul & start "E7 Gear Planner helper" "%E7_ROOT%Start E7 planner.bat" %NEXT% & exit
 
 :nopython
 echo Python 3 is not installed. The planner opens anyway for planning; scanning and equipping need Python.
