@@ -30,6 +30,7 @@ changes, or put back single pieces.
 - **Community builds** for every character, with suggested starting points for new releases
 - **Gem suggestions**: what each build could reach with one changed substat per piece
 - **Equip in the game**: finds each piece, checks it matches exactly and equips it, with a test run that equips nothing
+- **Artifacts too**: equips the chosen artifact from your spare artifacts, or replaces the one that is on
 - **Batches**: queue several characters, fill slots others lose, swap single pieces
 - **Choose pieces yourself** from the equipment card, with filters for up to four substats
 - **Scans from the game**: your whole inventory, new gear only, artifacts, exclusive equipment, or one character's gear, artifact, EE and stats
@@ -45,6 +46,10 @@ The screenshots use a made-up account: random characters and random gear.
 **Fribbels mode**: what will change, what changed, and the history of changes
 
 ![Fribbels mode](docs/screenshots/fribbels-mode.png)
+
+**First open**: choose how you want to use it
+
+![Choosing a mode](docs/screenshots/mode-choice.png)
 
 **Full planner**: a character with their gear, artifact and exclusive equipment
 
@@ -65,10 +70,6 @@ The screenshots use a made-up account: random characters and random gear.
 **Choosing a piece** for a slot, with substat filters
 
 ![Piece chooser](docs/screenshots/piece-chooser.png)
-
-**First open**: choose how you want to use it
-
-![Choosing a mode](docs/screenshots/mode-choice.png)
 
 ## Requirements
 

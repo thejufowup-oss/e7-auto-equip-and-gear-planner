@@ -765,7 +765,10 @@ def start_equip(body, scan=False):
         return False, 'The plan could not be read.'
     if not isinstance(plan, dict) or not plan.get('hero'):
         return False, 'The plan has no character.'
-    if not scan and (not isinstance(plan.get('slots'), list) or not plan['slots']):
+    art = plan.get('artifact') if isinstance(plan.get('artifact'), dict) and (plan['artifact'].get('name') or plan['artifact'].get('unequip')) else None
+    if not scan and not isinstance(plan.get('slots'), list):
+        plan['slots'] = []
+    if not scan and not plan['slots'] and not art:
         return False, 'The plan has no gear.'
     status = bridge_status()
     if not status['bridge']:
@@ -779,7 +782,7 @@ def start_equip(body, scan=False):
     if scan:   # read what the hero wears in the game: gear, artifact and stats
         cmd = {'id': ident, 'scanhero': {k: plan[k] for k in ('hero', 'element', 'role', 'focus') if k in plan}}
     else:
-        cmd = {'id': ident, 'equip': {k: plan[k] for k in ('hero', 'element', 'role', 'slots', 'unworn', 'focus') if k in plan},
+        cmd = {'id': ident, 'equip': {k: plan[k] for k in ('hero', 'element', 'role', 'slots', 'unworn', 'focus', 'artifact') if k in plan},
                'dry': bool(plan.get('dry'))}
     try:
         tmp = os.path.join(BRIDGE, 'cmd.json.tmp')
@@ -791,7 +794,7 @@ def start_equip(body, scan=False):
     if scan:
         log(f'Character scan sent to the bridge for {plan["hero"]}.')
     else:
-        log(f'Equip run sent to the bridge for {plan["hero"]} ({len(plan["slots"])} pieces{", test run" if cmd["dry"] else ""}).')
+        log(f'Equip run sent to the bridge for {plan["hero"]} ({len(plan["slots"])} pieces{", and the artifact" if art else ""}{", test run" if cmd["dry"] else ""}).')
     return True, ''
 
 

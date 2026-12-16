@@ -11,6 +11,7 @@ What it does
     substats, reads the list, picks the piece whose main stat and substats
     match exactly, checks it, and presses Equip.
   * Scans a hero (gear, artifact, stats) and the gear and artifact inventory.
+  * Equips a spare artifact, or replaces the one that is on ("artifact" in an equip plan).
 
 The planner helper talks to it through files in this folder:
   cmd.json       the next command
@@ -1016,6 +1017,32 @@ R_ROSTER = range(330, 1400, 70)           # hero list rows, x = 2650
 PANEL_MID = (1050, 610, 1990, 1040)       # 'Selecting' panel on the Equip screen
 
 
+# Artifact Equip screen (reference frame, measured at 2350 x 1322). The artifact list is filtered to spare
+# artifacts of the planned grade and sorted by name, then read row by row.
+ART_FILTER_BTN = (2328, 243)              # the sort / filter button above the list
+ART_FILTER_BOX = (858, 331, 2490, 1006)   # the filter that opens
+ART_HIDE = (944, 630)                     # "Hide Equipped" tick box: about 20 unticked, 83 ticked
+ART_GRADE = {0: (979, 486), 5: (1138, 486), 4: (1288, 486), 3: (1440, 486), 2: (1592, 486), 1: (1739, 486)}
+ART_GRADE_ON = {0: (932, 456), 5: (1082, 456), 4: (1234, 456), 3: (1386, 456), 2: (1538, 456), 1: (1690, 456)}
+ART_SORT_NAME = (1962, 800)               # "Name" in the sort list
+ART_SORT_NAME_ON = (2158, 800)            # light when Name is the chosen order
+ART_TITLE = (1091, 294, 2024, 388)        # the selected artifact's name
+ART_CARD_STATS = (221, 1467, 1006, 1550)  # its Attack and Health under the picture
+ART_LIST = (2330, 478, 2858, 1500)        # level and name of each row
+ART_ROW_X = 2600
+ART_EQUIP_BTN = (1116, 1423, 1975, 1558)
+ART_ROW_PITCH = 304
+
+
+def name_match(a, b):
+    """How alike two names are, letters only (0 to 1). OCR drops or swaps a letter now and then."""
+    import difflib
+    a, b = letters(a), letters(b)
+    if not a or not b:
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
 def ref(point):
     """Recorded client point -> the bridge's reference frame (scaled to the real window by Game.p)."""
     return round(point[0] * REF_W / CW), round(point[1] * REF_H / CH)
@@ -1130,6 +1157,9 @@ class Gearer:
         self.game, self.plan, self.ident, self.dry = game, plan, ident, dry
         self.hero = plan.get('hero', '')
         self.slots = [{'slot': s['slot'], 'status': 'waiting'} for s in plan.get('slots', [])]
+        self.art = plan.get('artifact') if isinstance(plan.get('artifact'), dict) and (plan['artifact'].get('name') or plan['artifact'].get('unequip')) else None
+        if self.art:
+            self.slots.append({'slot': 'Artifact', 'status': 'waiting'})
         self.filtered_roster = False
         self.careful = False        # True: the old fixed waits (used to re-check a slot that wasn't found)
 
@@ -1592,6 +1622,225 @@ class Gearer:
                 raise Stop(f'{name}: after confirming, the screen reads "{title}".')
         self.say(f'{name}: equipped', i, status='equipped', read=panel)
 
+    # -- the artifact: equip a spare one, or replace the one that is on --
+    def art_shown(self):
+        """Name, Attack and Health of the artifact selected on the artifact Equip screen."""
+        g = self.game
+        name = ' '.join(w[0] for w in g.read(ART_TITLE)).strip()
+        nums = [int(x.replace(',', '')) for x in tokens(g.read(ART_CARD_STATS)) if x.replace(',', '').isdigit()]
+        return name, nums[:2]
+
+    @staticmethod
+    def art_level_ok(read, stats):
+        """The level is told by the artifact's Attack and Health. The OCR often reads only one of the two (the
+        other sits against the picture), so one of them matching is enough; a different level has neither."""
+        return not stats or any(abs(n - s) <= 1 for n in read for s in stats)    # the game rounds; the planner may round the other way
+
+    def art_rows(self):
+        """The rows of the artifact list on screen: [(client y, name as read)], top to bottom."""
+        g = self.game
+        words = sorted(g.read(ART_LIST), key=lambda w: (w[2] + w[4]) / 2)
+        gap = ART_ROW_PITCH * g.sy * .45
+        rows = []
+        for text, x0, y0, x1, y1 in words:
+            y = (y0 + y1) / 2
+            if rows and y - rows[-1]['y1'] < gap:
+                rows[-1]['words'].append((x0, text)); rows[-1]['y1'] = y
+            else:
+                rows.append({'y0': y, 'y1': y, 'words': [(x0, text)]})
+        out = []
+        for r in rows:
+            name = ' '.join(tx for _, tx in sorted(r['words'])
+                            if not any(ch.isdigit() for ch in tx) and not tx.lower().startswith('lv') and '/' not in tx)
+            out.append((round(r['y1']), name.strip()))
+        return out
+
+    def art_filter(self, grade):
+        """Spare artifacts only, the planned grade, sorted by name."""
+        g = self.game
+        def is_open():
+            words = ' '.join(tx.lower() for tx, *_ in g.read(ART_FILTER_BOX))
+            return 'hide' in words and 'equipped' in words
+        self.look()
+        g.click(ART_FILTER_BTN); time.sleep(.6)
+        if not self.wait_for(is_open, 3.0):
+            raise Stop('Artifact: the filter did not open. Stopped before clicking inside it.')
+        if g.brightness(ART_HIDE) < 45:
+            g.click(ART_HIDE); time.sleep(.6)
+            if g.brightness(ART_HIDE) < 45:
+                raise Stop('Artifact: could not tick "Hide Equipped".')
+        grade = grade if grade in ART_GRADE else 0
+        if g.brightness(ART_GRADE_ON[grade], 5) < 120:
+            g.click(ART_GRADE[grade]); time.sleep(.6)
+            if g.brightness(ART_GRADE_ON[grade], 5) < 120:
+                raise Stop('Artifact: could not choose the grade in the filter.')
+        if g.brightness(ART_SORT_NAME_ON, 6) < 120:
+            g.click(ART_SORT_NAME); time.sleep(.8)             # choosing an order can close the filter by itself
+        if is_open():
+            g.press('escape'); time.sleep(.5)
+            if self.wait_for(lambda: not is_open(), 2.5) is False:
+                raise Stop('Artifact: the filter did not close.')
+        if not self.wait_for(self.on_equip_screen, 2.5):
+            raise Stop('Artifact: expected the Equip screen after filtering.')
+
+    def equip_artifact(self, i, art):
+        g = self.game
+        want = str(art.get('name') or '')
+        stats = [int(art[k]) for k in ('atk', 'hp') if art.get(k) is not None]
+        label = want + (f" +{art['level']}" if art.get('level') is not None else '')
+        ok, title = self.on_hero_page()
+        if not ok:
+            raise Stop(f'Expected {self.hero}\'s page, but the screen reads "{title}".')
+        self.say('Artifact: checking what is equipped', i, status='working', wanted=label)
+        self.click(R_ART, 2.0)
+        state = {}
+        def opened():                                        # the Equip screen (no artifact on) or the artifact's popup
+            if self.on_equip_screen():
+                state['s'] = 'equip'; return True
+            buttons = g.text(ART_BUTTONS).lower()
+            if 'change' in buttons or 'unequip' in buttons:
+                state['s'] = 'popup'; return True
+            return False
+        if not self.wait_for(opened, 3.0):
+            raise Stop('Artifact: the artifact slot did not open.')
+        name, nums = '', []
+        if state['s'] == 'popup':
+            time.sleep(.3)
+            words = [w0[0] for w0 in g.read(ART_NAME)]
+            name = ' '.join(x for x in words if x.lower() not in ART_GRADE_WORDS).strip()
+            nums = [int(x) for x in tokens(g.read(ART_STATS)) if x.isdigit()][:2]
+        if art.get('unequip'):
+            return self.unequip_artifact(i, state['s'], name, want)
+        if state['s'] == 'popup':
+            if name_match(name, want) >= .82 and self.art_level_ok(nums, stats):
+                self.look()
+                self.click('popup_close', 2.0)
+                self.wait_for(lambda: self.on_hero_page()[0], 2.0)
+                return self.say('Artifact: already wearing the planned artifact', i, status='already')
+            spot = g.find_word(ART_BUTTONS, 'Change')
+            if not spot:
+                raise Stop('Artifact: no Change button in the artifact popup.')
+            self.look()
+            g.click_client(*spot); time.sleep(.8)
+            if not self.wait_for(self.on_equip_screen, 3.0):
+                raise Stop('Artifact: the Equip screen did not open.')
+
+        self.say('Artifact: filtering the list', i)
+        self.art_filter(int(art.get('grade') or 0))
+        self.say('Artifact: looking for ' + label, i)
+        last, met, others, trace = None, False, 0, []
+        self.slots[i]['trace'] = trace
+        for page in range(90):
+            rows = self.art_rows()
+            names = tuple(n for _, n in rows)
+            trace.append(['rows', page] + [list(r) for r in rows]); del trace[:-12]
+            if not rows or names == last:
+                break                                           # nothing moved: the end of the list
+            last = names
+            near = 0
+            for y, text in rows:
+                score = name_match(text, want)
+                if score < .55 and len(letters(text)) >= 4:
+                    continue                                    # clearly another artifact
+                near += score >= .55
+                self.look()
+                g.click_client(g.p((ART_ROW_X, 0))[0], y); time.sleep(.45)
+                shown = self.art_shown()
+                if shown != self.art_shown():                   # still drawing: read once more
+                    time.sleep(.3); shown = self.art_shown()
+                trace.append(['shown', shown[0], shown[1]])
+                if name_match(shown[0], want) < .82:
+                    continue
+                met = True
+                if not self.art_level_ok(shown[1], stats):
+                    others += 1
+                    continue                                    # the same artifact at another level
+                if not self.on_equip_screen():
+                    raise Stop('Artifact: the game left the Equip screen while reading the list.')
+                return self.art_take(i, label, shown)
+            if met and not near:
+                break                                           # sorted by name: past where it would be
+            self.say(f'Artifact: scrolling the list (screen {page + 2})', i)
+            self.look()
+            x = g.p((ART_ROW_X, 0))[0]
+            g.drag_client(x, g.p((0, 1400))[1], x, g.p((0, 1400 - 3 * ART_ROW_PITCH))[1], 450, hold=.45)
+            time.sleep(1.2)
+        self.back_to_hero()
+        why = (f'only at another level ({others} seen)' if others else 'no spare one in the list')
+        self.say(f'Artifact: {label} not found, {why}', i, status='not found')
+
+    def unequip_artifact(self, i, state, name, want):
+        """Take the artifact off (stepping back to a time the character had none). Only the artifact the plan
+        names is removed: a different one is left alone."""
+        g = self.game
+        popup_open = lambda: any(k in g.text(ART_BUTTONS).lower() for k in ('change', 'unequip'))
+        def close():
+            self.look()
+            self.click('popup_close', 2.0)
+            self.wait_for(lambda: self.on_hero_page()[0] and not popup_open(), 2.0)
+        if state == 'equip':                                 # the Equip screen opened: no artifact is on
+            self.back_to_hero()
+            return self.say('Artifact: already none', i, status='already')
+        if want and name_match(name, want) < .82:
+            close()
+            return self.say('Artifact: wears a different artifact now, so it was left alone', i, status='kept')
+        if self.dry:
+            close()
+            return self.say('Artifact: found the artifact to take off (test run)', i, status='found')
+        spot = g.find_word(ART_BUTTONS, 'Unequip')
+        if spot is None:
+            raise Stop('Artifact: the Unequip button was not found.')
+        self.say('Artifact: taking it off', i, status='working')
+        self.look()
+        g.click_client(*spot); time.sleep(1.0)
+        seen = {}
+        def answered():
+            seen['spot'] = None
+            if self.on_hero_page()[0] and not popup_open():
+                return True
+            seen['spot'] = next((p for p in (g.find_word(CONFIRM_AREA, w) for w in ('Confirm', 'OK', 'Yes')) if p), None)
+            return seen['spot'] is not None
+        if not self.wait_for(answered, 5.0):
+            raise Stop(f'Artifact: after Unequip the screen reads "{g.text(CONFIRM_AREA)[:120]}".')
+        if seen.get('spot'):
+            self.look()
+            g.click_client(*seen['spot']); time.sleep(1.0)
+            if not self.wait_for(lambda: self.on_hero_page()[0] and not popup_open(), 5.0):
+                raise Stop(f'Artifact: after confirming, the screen reads "{g.text(CONFIRM_AREA)[:120]}".')
+        return self.say('Artifact: taken off', i, status='unequipped')
+
+    def art_take(self, i, label, shown):
+        g = self.game
+        if self.dry:
+            self.back_to_hero()
+            return self.say('Artifact: found it (test run, not equipping)', i, status='found', read=list(shown))
+        spot = g.find_word(ART_EQUIP_BTN, 'Equip')
+        if not spot:
+            raise Stop('Artifact: no Equip button for the selected artifact.')
+        self.say('Artifact: equipping', i)
+        self.look()
+        g.click_client(*spot); time.sleep(1.0)                 # pressed once only
+        seen = {}
+        def answered():
+            seen['r'] = self.on_hero_page()
+            if seen['r'][0]:
+                return True
+            seen['spot'] = next((p for p in (g.find_word(CONFIRM_AREA, w) for w in ('Confirm', 'OK', 'Yes')) if p), None)
+            return seen['spot'] is not None
+        self.wait_for(answered, 5.0)
+        ok, title = seen['r']
+        if not ok:
+            spot = seen.get('spot')
+            if spot is None:
+                raise Stop(f'Artifact: after Equip the screen reads "{title}".')
+            self.look()
+            g.click_client(*spot); time.sleep(1.0)
+            self.wait_for(lambda: self.on_hero_page()[0], 4.0)
+            ok, title = self.on_hero_page()
+            if not ok:
+                raise Stop(f'Artifact: after confirming, the screen reads "{title}".')
+        self.say('Artifact: equipped', i, status='equipped', read=list(shown))
+
     def recover(self, error):
         """After a step failed: if the game is somewhere unexpected (sent back to the lobby, another screen),
         go back to the character's page so the step can be done again. False when that isn't possible or the
@@ -1638,6 +1887,16 @@ class Gearer:
                         raise
             self.slots[i]['secs'] = round(time.time() - started)
             self.slots[i]['prof'] = {k: round(v, 1) for k, v in PROF.items()}
+        if self.art:
+            i, started = len(self.slots) - 1, time.time()
+            while True:
+                try:
+                    self.equip_artifact(i, self.art)     # safe to repeat: it first checks what is on
+                    break
+                except Stop as error:
+                    if not self.recover(error):
+                        raise
+            self.slots[i]['secs'] = round(time.time() - started)
         stats = tokens(self.game.read(HERO_STATS))
         self.reset_roster()
         self.say('Finished')

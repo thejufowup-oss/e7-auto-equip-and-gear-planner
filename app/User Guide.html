@@ -214,11 +214,12 @@ th{color:var(--muted);font-weight:600}
 <p>The planner has the same steps built in: press <b>Help &gt; Auto-equip setup</b> in the top bar. It ticks off each step as it checks that the helper, the bridge and the game are ready.</p>
 <ol class="steps">
   <li>Have the game open. Any screen with a way back to the lobby will do (see <a href="#scan">Where the game has to be</a>). The window must be 16:9 and at least 1280 × 720.</li>
-  <li>Press <b>Equip in game</b> on a build. The dialog lists each piece and where it comes from.</li>
+  <li>Press <b>Equip in game</b> on a build. The dialog lists each piece and where it comes from. The artifact chosen on the character sheet is listed too, with a tick box, <b>Equip it too</b>.</li>
   <li>Press <b>Test run</b> first. It finds every piece but presses nothing; each slot shows <i>Found</i> or <i>Already on</i>.</li>
   <li>Press <b>Equip in game</b> (after a test run it reads <b>Equip for real</b>). If the build takes gear from other characters, you're asked to confirm.</li>
 </ol>
 <div class="box">
+  <p><b>Artifacts:</b> the artifact comes from your spare (unworn) artifacts and replaces whatever the character has on. The bridge filters the artifact list to spares of the right grade, sorted by name, and checks the name and the level (by its Attack and Health) before pressing Equip. If your only spare is at another level, the window says which level it will use. An artifact another character is wearing is never taken: the window says who has it, and you move it by hand. If the artifact isn't found, the gear still goes on and the bell tells you. <b>Step back</b> in History puts the earlier artifact back too, or takes the artifact off if the character had none; it needs your artifacts to have been read once with Scan game. Exclusive equipment is still changed by hand.</p>
   <p>The bridge reads each piece on screen and equips it only if its main stat and substats match exactly. It never modifies, enhances or sells gear. Keep your mouse pointer off the game window while it works. <kbd>F8</kbd> or <b>Stop</b> ends a run at any time.</p>
 </div>
 <p>The dialog shows each slot's progress as it goes: Working, Equipped, Already on, Found (test run) or Not found. When it finishes, the planner moves those pieces onto the character, so its view matches the game. If a run stops early, the dialog shows the reason the bridge gave.</p>
