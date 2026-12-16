@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E7 Gear Planner: User Guide</title>
+<style>
+:root{--base:#1c1d20;--panel:#232428;--well:#18191c;--line:#34363c;--text:#e6e7ea;--muted:#a8abb3;--faint:#7b7e87;--acc:#4a90e8;--warn:#f0a35a;--good:#7fd69b}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--base);color:var(--text);font:16px/1.6 Arial,Helvetica,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-underline-offset:3px}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:48px;max-width:1180px;margin:0 auto;padding:48px 28px 96px}
+nav{position:sticky;top:32px;align-self:start;font-size:14.5px}
+nav b{display:block;color:var(--faint);font-weight:600;margin:0 0 10px}
+nav a{display:block;color:var(--muted);text-decoration:none;padding:4px 10px;border-left:2px solid var(--line)}
+nav a:hover{color:var(--text);border-left-color:var(--acc)}
+main{max-width:760px}
+h1{font-size:44px;line-height:1.05;margin:0 0 12px;letter-spacing:-.5px}
+h1 span{color:var(--acc)}
+.lede{color:var(--muted);font-size:18.5px;margin:0 0 28px}
+h2{font-size:27px;margin:64px 0 14px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:19px;margin:30px 0 8px}
+p,li{color:#d4d9e6}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+b,strong{color:var(--text)}
+code,kbd{font:14px/1.4 Consolas,"Cascadia Mono",monospace;background:var(--well);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 20px;margin:18px 0}
+.box.warn{border-color:color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 7%,var(--panel))}
+.box p:first-child{margin-top:0}.box p:last-child{margin-bottom:0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps > li{counter-increment:s;position:relative;padding-left:44px;margin:14px 0}
+.steps > li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#0d111c;font-weight:700;display:grid;place-items:center;font-size:14px}
+.muted{color:var(--muted)}
+@media (max-width:860px){.wrap{grid-template-columns:1fr;gap:20px}nav{position:static}h1{font-size:36px}}
+@media print{body{background:#fff;color:#111}nav{display:none}.wrap{display:block}p,li,b,strong{color:#111}.box,code,kbd{background:#f4f5f8;border-color:#ccd}h1 span,a{color:#8a6a00}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Contents">
+  <b>Contents</b>
+  <a href="#what">What it is</a>
+  <a href="#need">What you need</a>
+  <a href="#start">Opening it</a>
+  <a href="#load">Loading your gear</a>
+  <a href="#hero">The character panel</a>
+  <a href="#community">Community builds</a>
+  <a href="#targets">Targets, sets and gear</a>
+  <a href="#search">Finding builds</a>
+  <a href="#explore">Exploring every build</a>
+  <a href="#equip">Equipping in the game</a>
+  <a href="#batch">Batch equipping</a>
+  <a href="#scan">Scanning from the game</a>
+  <a href="#owners">Who wears what</a>
+  <a href="#config">Saving a config</a>
+  <a href="#custom">Adding new characters</a>
+  <a href="#formulas">How numbers are worked out</a>
+  <a href="#tips">Tips and troubleshooting</a>
+  <a href="#privacy">Your data</a>
+  <a href="#pc">What it changes on your PC</a>
+  <a href="#update">Updating and removing it</a>
+  <a href="#files">Files in the folder</a>
+  <a href="#credits">Credits and disclaimer</a>
+</nav>
+<main>
+
+<h1>E7 <span>Gear Planner</span></h1>
+<p class="lede">Plan gear for your Epic Seven characters, find the best builds from the gear you own, and have them equipped in the game for you.</p>
+
+<h2 id="what">What it is</h2>
+<p>The planner is a page that opens in your browser. It knows every character's base stats, artifacts, imprints and set bonuses, and works out each character's final stats from the gear you give it. Two small programs run alongside it on your PC:</p>
+<ul>
+  <li><b>The helper</b> connects the page to your PC. It's needed for scanning and equipping, not for planning.</li>
+  <li><b>The bridge</b> reads the game window and clicks in it. It runs in the background, so you can keep using your PC while it works.</li>
+</ul>
+<h3>Features</h3>
+<ul>
+  <li><b>Best builds:</b> the top builds for one stat, within the minimums, maximums and sets you choose.</li>
+  <li><b>Explore every build:</b> a sortable, filterable table of up to 250,000 builds, in the style of Fribbels' optimizer.</li>
+  <li><b>Gem suggestions:</b> shows what a build could reach if you changed one substat per piece with a gem.</li>
+  <li><b>Equip in the game:</b> finds each piece in the game, checks it matches exactly, and equips it. A test run does everything except press Equip.</li>
+  <li><b>New Gear Scan:</b> add the gear you just got in about a minute.</li>
+  <li><b>Batch equipping:</b> queue builds for several characters. Gear taken from other characters is flagged, and you can pick replacements for them. Every equip is recorded in <b>History</b>, where you can step back to before any of them.</li>
+  <li><b>Fribbels mode:</b> a simpler front end for the auto-equip. Plan in Fribbels, load the saved file, see every change and have them equipped, with a history to step back through.</li>
+  <li><b>Needs checking:</b> a bell that lists anything the planner wasn't sure it read right, and runs that hit a problem.</li>
+  <li><b>Choose pieces yourself:</b> click a slot on the equipment card to pick any piece from your inventory; it updates the stats and goes into the batch.</li>
+  <li><b>Inventory scan:</b> reads all your gear and artifacts from the game's Inventory screens.</li>
+  <li><b>Character scan:</b> reads one character's gear, artifact and stats from the game and brings the planner back in line, including gem changes.</li>
+  <li><b>Reservations:</b> put gear on characters in the planner only, so other searches leave it alone.</li>
+  <li><b>Community builds:</b> premade sets, artifacts and stat targets from RTA data and guides, one click each (Psyche included as the first example).</li>
+</ul>
+
+<h2 id="need">What you need</h2>
+<ul>
+  <li><b>Windows 10 or 11</b> with Epic Seven for PC (STOVE or Steam).</li>
+  <li><b>A modern browser:</b> Chrome, Edge or Firefox.</li>
+  <li><b>Python 3.</b> If it's missing, the start file offers to install it for you.</li>
+  <li><b>numpy and Pillow</b> are included in the <code>app\deps</code> folder and installed the first time you start. For Python 3.11 to 3.14 no internet connection is needed.</li>
+  <li><b>Windows text recognition (OCR)</b> is built into English Windows. On other display languages, add English under <i>Settings &gt; Time &amp; language &gt; Language &amp; region</i>.</li>
+</ul>
+<p class="muted">Only planning, with gear files from Fribbels' optimizer? Then you can skip Python: open the planner page and load your files.</p>
+
+<h2 id="start">Opening it</h2>
+<ol class="steps">
+  <li>Unzip the <b>E7 Gear Planner</b> folder somewhere you'll keep it, such as your Desktop or Documents. Don't run it from inside the zip.</li>
+  <li>Double-click <b>Start E7 planner.bat</b>. The first time, Windows may warn that the file came from the internet; choose <i>More info &gt; Run anyway</i>.</li>
+  <li>The first time, it checks for Python and installs numpy and Pillow. This takes about a minute.</li>
+  <li>Accept the <b>administrator prompt</b>. That starts the bridge in its own window. It needs administrator rights because the game runs with them, and Windows only lets a program click in an administrator window if it has them too.</li>
+  <li>The helper starts in the first window, and the planner opens in <b>its own window</b>: no tabs or address bar, with its own taskbar entry. It uses Microsoft Edge's app mode, which is part of Windows (Chrome if Edge isn't there), with a profile of its own so it doesn't mix with your browsing and remembers its size and place. Keep the helper and bridge windows open while you use the planner. You can minimise them.</li>
+  <li>The first time, the planner offers to <b>bring your settings over</b> from the browser you used before (see <a href="#privacy">Your data</a>).</li>
+</ol>
+<div class="box">
+  <p><b>Next time:</b> double-click <b>Start E7 planner.bat</b> again. It notices what's already running, only starts what's missing, and opens the planner's window. You can still open <code>app\E7 Gear Planner.html</code> in a browser; with the helper running it uses the same settings file. If the helper is off, the planner shows a <b>Start the helper</b> button that runs the same file.</p>
+</div>
+
+<h2 id="load">Loading your gear</h2>
+<p>Use any one of these:</p>
+<table>
+  <tr><th>Way</th><th>How</th><th>Good for</th></tr>
+  <tr><td><b>Scan the game</b></td><td>With the game open, press <b>Scan game &gt; Read inventory</b> in the planner. It opens the Inventory itself.</td><td>No other tools needed. Reads gear and artifacts.</td></tr>
+  <tr><td><b>Fribbels' files</b></td><td>Press <b>Link Fribbels folder</b> and choose <code>Documents\FribbelsOptimizerSaves</code>, or drop <code>gear.txt</code> and <code>autosave.json</code> on the page.</td><td>If you already use Fribbels' optimizer.</td></tr>
+  <tr><td><b>Fribbels' capture</b></td><td><b>Scan game &gt; Use Fribbels' capture instead.</b> Needs Fribbels' optimizer installed.</td><td>The exact roll counts Fribbels records.</td></tr>
+</table>
+<p>The top bar shows how many pieces and characters are loaded and how old the data is. Its <b>Gear</b> menu has <b>Refresh from Fribbels</b> and <b>Choose files</b>.</p>
+
+<h3>Getting around</h3>
+<ul>
+  <li><b>Top bar:</b> tabs like Fribbels: <b>Optimizer</b> (<kbd>O</kbd>), <b>Character Sheet</b> (<kbd>P</kbd>), <b>Characters</b> (<kbd>C</kbd>), <b>Gear</b> (your inventory), <b>Batch</b> and <b>History</b>. On the right: the <b>Needs checking</b> bell, <b>File</b> (load and update your gear, save and load a config), <b>Scan game</b>, <b>Fribbels mode</b>, <b>Help</b> and <b>Settings</b> (display options). The light on Scan game is green when the helper is running.</li>
+  <li><b>Section bar:</b> once you pick a character, a bar stays at the top of the planner with the character on the left, the <b>Start</b> button in the middle, and the search's progress on the right. Click the character's name on the bar to change character. When a search finishes, the page moves to the results.</li>
+</ul>
+
+<h2 id="hero">The character panel</h2>
+<p>Artifacts and EEs fill themselves in from the game: Fribbels' files (the artifact and <code>eeNumber</code> in autosave.json), an inventory read, or a character scan. The newest source wins, and a choice you made by hand isn't overwritten by anything older than it.</p>
+<p>Pick a character on the <b>Characters</b> page: open it from the top bar, by clicking the character's name on the section bar, or by pressing <kbd>C</kbd>. It opens by itself when no character is picked, and closes when you pick one (or press Escape). The <b>Table</b> view lists every character with the stats their current gear gives, like Fribbels' Heroes tab: click a heading to sort, and type in the boxes under the headings to filter (a number is a minimum; start with &lt; for a maximum). <b>Portraits</b> shows the faces instead. Click a row or portrait to open that character. Filter by element with the top row of icons and by class with the second row (click again to clear). The element and class symbols also appear with the character's element and class, under their name. Under each portrait are two small marks: the artifact and the EE the planner has for that character (faint when there's none). Search by name (press Enter to open the first match) or filter by element. Recently picked characters stay at the top. The planner takes on the character's element colour, including Aether.</p>
+<ul>
+  <li><b>Stats</b> show the character with the gear they wear now, their artifact and imprint. The small numbers underneath are the stats without gear.</li>
+  <li><b>Artifact, level and imprint</b> can be changed. They're saved per character. The artifact box is a search box and a list in one: type part of a name, or open the list with the arrow. It turns red when no artifact is chosen.</li>
+  <li><b>Exclusive equipment (EE)</b> adds its stat to the character. The stat is filled in for characters the planner knows; type the value from the game (the range is shown next to it). For newer characters, choose the stat too.</li>
+  <li><b>Equipment</b> on the right is laid out like the game's character screen: the character's illustration with weapon, helmet and armor on the left, necklace, ring and boots on the right, and the EE and artifact at the top. Click a piece (here or in <b>Wearing now</b>) for its details: main stat, substats with their rolls, gem changes, set, gear score and who wears it. Click the EE or artifact to change it. To change a piece yourself, click it and press <b>Change</b>, or click an empty slot: your inventory opens with that slot's pieces and a <b>Choose</b> button on each. Filter by set, main stat, rarity, wearer, up to four substats (each with a minimum) and gear score; the Slot box switches to another slot. The piece goes on the character in the planner (the stats and the card update straight away) and into the batch, so the batch can put it on in the game. <b>Character sheet</b> makes a picture laid out like the game's Hero Info screen, to save as a PNG or copy. The illustrations and artifact pictures come from e7codex.com, so they need an internet connection; without one, the planner shows Fribbels' picture (when Fribbels is installed) or the portrait.</li>
+  <li><b>Wearing now</b> lists the character's six pieces. ✕ takes a piece off in the planner only; the game isn't touched. When the planner and the game differ, <b>Match the game</b> puts the planner back to what the game has, and <b>Equip character</b> does the opposite: it equips the planner's pieces on the character in the game (you see the plan and confirm first).</li>
+  <li><b>Scan [character] in the game</b> reads what the character really wears. See <a href="#scan">Scanning from the game</a>.</li>
+  <li><b>Adjust base stats and other bonuses</b> is for characters the planner doesn't know yet, or extra stats like exclusive equipment.</li>
+</ul>
+
+<h2 id="community">Community builds</h2>
+<p>The planner includes premade builds from the community, shown in a <b>Community builds</b> tab under the character: click the tab to pull it out, and again to put it away. Characters with no community data yet (new releases) get <b>Suggested builds</b> instead: starting points worked out from their class, exclusive equipment and base stats, marked as the planner's own. Each button names its source and, where there is one, the win rate and how many players use it.</p>
+<ul>
+  <li><b>Sets:</b> set combinations players run in RTA, or that a guide recommends. Picking one also picks the artifact those players use, and sets your targets to <b>your own average</b> for those sets: the planner looks at the best builds your gear can make with them, ranked by the stat the character scales with (Defense for Psyche), and uses their average Health, Defense, Speed and Effect resistance. If no build beats the average on every stat at once, it lowers the targets slightly until some do.</li>
+  <li><b>Artifact:</b> choose a different artifact on its own.</li>
+  <li><b>Targets:</b> stat minimums and the stat to maximise. These replace your current targets.</li>
+</ul>
+<p>Mix them as you like, then press <b>Start</b>. The planner finds the closest build your own gear allows. The community data (sets, win rates, artifacts) is a snapshot built into the planner on the date shown, not a live feed, so it can go out of date as the meta changes. The averages are worked out live from your own gear each time.</p>
+
+<h2 id="optimizer">The Optimizer tab</h2>
+<p>The Optimizer is laid out like Fribbels' optimizer and fills the window. Across the top, from left to right:</p>
+<ul>
+  <li><b>Character:</b> the character (click to pick another), their stats now, the progress of a search, <b>Start</b>, <b>Cancel</b> and <b>Reset filters</b>.</li>
+  <li><b>Options:</b> Only +15 gear, Unequipped gear only, Locked gear, how sets are filled, characters whose gear to leave alone, and <b>Gems</b>.</li>
+  <li><b>Stat filters:</b> a minimum and a maximum for each stat, with the character's value now. <b>Match to current</b> fills the minimums.</li>
+  <li><b>Substat priority:</b> the weights Explore every build uses to pick each slot's best pieces, Top %, how many builds to keep, and what to keep them by.</li>
+  <li><b>Accessory main stats</b> and <b>Sets</b>.</li>
+</ul>
+<p>Underneath are the two ways to search (Explore every build and Best builds), then the results. In Explore every build the table fills the middle of the window and scrolls on its own, and the build you click shows its six pieces underneath, with Equip in game, Add to batch and the other buttons. The sections below explain each part in detail.</p>
+
+<h2 id="targets">Targets, sets and gear</h2>
+<h3>Targets</h3>
+<p>For each stat you can set an <b>At least</b> and an <b>At most</b>; leave a box empty for no limit. The <b>Now</b> column shows the character's current value. The stat that <b>Best builds</b> makes as high as possible is chosen above its results, next to its own <b>Start</b> button.</p>
+<p><b>Match to current</b> fills every <b>At least</b> box with what the character has now, so every build found is at least as good as their current gear in each stat. Loosen the ones you're willing to trade. <b>Clear</b> empties all the boxes. Both can be undone from the message at the bottom.</p>
+<h3>Sets</h3>
+<ul>
+  <li>Sets are kept for each character. A character starts with the complete sets they wear in the game.</li>
+  <li><b>Add a set</b> and use − and + to choose 2 or 4 pieces. <b>Any sets</b> clears them.</li>
+  <li><b>Fill leftover slots with any set:</b> when your sets cover fewer than six slots, the rest can be anything.</li>
+  <li><b>Require all sets:</b> every slot must belong to a complete set, with no odd pieces. For example, Immunity (2) plus two more complete 2-piece sets, or one 4-piece set.</li>
+</ul>
+<h3>Gear to use</h3>
+<ul>
+  <li><b>Main stats:</b> choose which main stats necklaces, rings and boots may have, like Fribbels' accessory main stats. None chosen means any.</li>
+  <li><b>Unequipped gear only</b> leaves every other character alone.</li>
+  <li><b>Locked gear:</b> the lock button next to each piece (on build cards and in the gear picker) sets that piece aside: every search leaves it out, for every character, unless you tick <b>Include locked gear</b> for the character you're planning. A locked piece the character already wears stays usable, so the search can keep it where it is. Ticked, locked pieces follow the other options like any piece. The number beside it is how many pieces are locked, and <b>Unlock all</b> clears them. Changing a lock or the tick asks you to press <b>Start</b> again.</li>
+  <li><b>Only +15 gear</b> is on by default.</li>
+  <li><b>Exclude character:</b> type or pick a name to stop the search taking that character's gear.</li>
+</ul>
+<h3>Gems</h3>
+<p>Choose how many pieces may use a gem, its grade and roll. Builds then show which substat to change on which piece, highlighted in blue. The game allows one modified substat per piece. The planner suggests gem changes but never makes them for you.</p>
+
+<h2 id="search">Finding builds</h2>
+<p>On the <b>Best builds</b> tab, press <b>Start</b> (a search takes up to 30 seconds). You get the top builds for the stat you're maximising. Each card shows:</p>
+<ul>
+  <li>the stat and how it compares with now, then all the other stats; targets you set are highlighted</li>
+  <li>the sets, and which characters the build takes gear from</li>
+  <li>each piece: main stat, substats, gem changes, and who wears it now</li>
+</ul>
+<p>Buttons on each build: <b>Equip in game</b>, <b>Add to batch</b>, <b>Equip in planner</b> (reserve it here only), <b>Copy plan</b> and <b>Download plan</b>.</p>
+<p>If nothing meets every target, the planner shows how close each target can get while the others are still met, so you can see which one to relax.</p>
+
+<h2 id="explore">Exploring every build</h2>
+<p>The <b>Explore every build</b> tab lists builds in a table you can sort and filter, like Fribbels' optimizer.</p>
+<ul>
+  <li><b>Ask for:</b> one click sets things up for a goal: Fastest, Tankiest, Hardest hitting, Biggest crits, Most effectiveness, Most resistance, Best gear score.</li>
+  <li><b>Use the top:</b> only the best part of each slot's gear is combined (3% to 50%). Higher means more builds and a longer search; the estimate shows how many combinations that is.</li>
+  <li><b>Best pieces:</b> weights that decide which pieces count as best, like Fribbels' substat priority. Positive numbers favour pieces with that stat; negative numbers (down to −3) push pieces with it down. With no positive numbers, gear score decides, less any negatives.</li>
+  <li><b>Start</b> next to the tabs runs the search, the same as Start at the top.</li>
+  <li>Your targets and sets still apply. Click a column to sort, type in the boxes under the headings to filter, and press <b>Start</b>.</li>
+  <li>Click a row and its build docks to the bottom of the window, so it stays in view while you scroll the table. Step through the list with <kbd>↑</kbd> <kbd>↓</kbd> or <b>Previous</b> and <b>Next</b>; <b>Hide pieces</b> shrinks it to its stats, and ✕ closes it. The table scrolls with the page, and its headings stay at the top.</li>
+</ul>
+
+<h2 id="equip">Equipping in the game</h2>
+<p>The planner has the same steps built in: press <b>Help &gt; Auto-equip setup</b> in the top bar. It ticks off each step as it checks that the helper, the bridge and the game are ready.</p>
+<ol class="steps">
+  <li>Have the game open. Any screen with a way back to the lobby will do (see <a href="#scan">Where the game has to be</a>). The window must be 16:9 and at least 1280 × 720.</li>
+  <li>Press <b>Equip in game</b> on a build. The dialog lists each piece and where it comes from.</li>
+  <li>Press <b>Test run</b> first. It finds every piece but presses nothing; each slot shows <i>Found</i> or <i>Already on</i>.</li>
+  <li>Press <b>Equip in game</b> (after a test run it reads <b>Equip for real</b>). If the build takes gear from other characters, you're asked to confirm.</li>
+</ol>
+<div class="box">
+  <p>The bridge reads each piece on screen and equips it only if its main stat and substats match exactly. It never modifies, enhances or sells gear. Keep your mouse pointer off the game window while it works. <kbd>F8</kbd> or <b>Stop</b> ends a run at any time.</p>
+</div>
+<p>The dialog shows each slot's progress as it goes: Working, Equipped, Already on, Found (test run) or Not found. When it finishes, the planner moves those pieces onto the character, so its view matches the game. If a run stops early, the dialog shows the reason the bridge gave.</p>
+
+<h2 id="batch">Batch equipping</h2>
+<ol class="steps">
+  <li>Press <b>Add to batch</b> on a build for each character you want to regear. Each character gets one build, and they're equipped in the order listed.</li>
+  <li>Open <b>Batch</b> in the top bar. Gear taken from characters outside the batch is highlighted, and those characters appear under <b>Characters left without gear</b>.</li>
+  <li>Press <b>Find a build for [character]</b> to search for replacements for them, limited to gear the batch doesn't use; they're equipped after the others. Or press <b>Pick a [slot]</b> to choose one piece from your inventory for the slot they're losing.</li>
+  <li><b>Swap</b> next to any piece in the batch picks a different piece for that slot from your inventory.</li>
+  <li>Optionally tick <b>Scan each character in the game first</b> and <b>Test run</b>, then start. Keep the planner page open until it finishes.</li>
+</ol>
+<p>While the batch has anyone in it, a <b>Batch</b> tray sits above the character panel: the queue in order, with a number on each character. Click a face to open that character, or ✕ to take them out of the batch. During a run, the character being equipped pulses, finished ones get a tick and a bar fills as the queue goes.</p>
+<p><b>Undo:</b> <b>Equip in planner</b>, <b>Add to batch</b> and removing someone from the batch can be undone with the <b>Undo</b> button that appears next to it, in the message at the bottom, or in the tray.</p>
+<p>A character can be in the batch for only some slots, for example after picking one piece for them. Only those pieces are equipped; their other slots stay as they are in the game.</p>
+<p>Example: you batch two characters whose builds take gear from a third. Choose new gear for the third character, and all three end up fully geared.</p>
+<h3>Needs checking (the bell)</h3>
+<p>The bell in the top bar collects anything the planner wasn't sure about, and any run in the game that hit a problem. The number on it is how many are new; it turns red when one of them is a problem rather than something to check.</p>
+<ul>
+  <li><b>Character scan:</b> a slot that couldn't be matched to your gear, a gem change whose stat couldn't be read, a set that reads differently from your gear data, an artifact or EE it wasn't sure of, and the planner's stats not matching the game's. A new scan of the same character replaces these.</li>
+  <li><b>Inventory read:</b> pieces that were hard to read (a stat, the set or the enhancement level), artifacts matched with less certainty, and EEs whose stat couldn't be read.</li>
+  <li><b>Equip in game, batches and stepping back:</b> pieces that weren't found or equipped.</li>
+  <li><b>Fribbels mode:</b> pieces in the Fribbels file that the planner doesn't have.</li>
+</ul>
+<p>Each one has <b>Open [character]</b> or <b>Show the pieces</b> (the Inventory, showing just those pieces), and <b>Done</b> to remove it. Closing the list marks everything as seen.</p>
+<h3>Gear history and stepping back</h3>
+<p>Every equip made from the planner (an <b>Equip in game</b> window, a batch, or a step-back) is recorded in <b>History</b> in the top bar, newest first, with what each character involved was wearing before, including anyone who gave up a piece.</p>
+<p>Press <b>Step back to before this</b> on any entry to return to how things were before it: that change and every later one are undone together, and each character involved gets back the gear they wore then. The step-back is recorded too, so you can undo it the same way. A slot that was empty before has its piece taken off again; putting back a single piece never takes anything off.</p>
+<p>Open <b>What changed</b> under an entry for a breakdown: each character involved, and for each slot that changed, the piece before and the piece after (set, main stat and enhancement). <b>Put this piece back</b> returns just that one piece, leaving the rest of the change in place.</p>
+
+<h2 id="scan">Scanning from the game</h2>
+<p><b>Scan game</b> gathers every way in, in three tabs:</p>
+<ul>
+  <li><b>Fribbels' capture</b> (the default, and the fastest): records the game's traffic while you log in and reads all your gear in about a minute.</li>
+  <li><b>Read your inventory</b> (slower): the bridge reads the Inventory screens, with checkboxes for what to read.</li>
+  <li><b>One character:</b> a character scan of the character you have open.</li>
+</ul>
+<h3>Inventory scan</h3>
+<p>With the game open, press <b>Scan game &gt; Read your inventory</b>, tick what to read and press <b>Read inventory</b>. The planner opens the Inventory itself. Nothing in the game changes, and you can use the game again while the planner reads the screenshots.</p>
+<h3>Where the game has to be</h3>
+<p>Scans and equips start from wherever the game is: the lobby, the Inventory, the character screen, or another screen with a back arrow. The planner goes by the game's buttons and titles, never the picture behind them, so the lobby background doesn't matter.</p>
+<ul>
+  <li><b>A lobby with no buttons:</b> left alone, the lobby hides everything but its background. The planner taps an empty spot to bring the buttons back, then carries on.</li>
+  <li><b>Sent back to the lobby part-way:</b> the planner checks it is still on the right screen as it goes. If the game has left (a reset, a dropped connection), it goes back in and reads that part again from its start, so no screens are missing. An equip carries on from the slot it was on, and first checks what that slot wears.</li>
+  <li><b>Blank white squares:</b> the game sometimes stops drawing item pictures and portraits and shows white squares instead. The planner still reads the numbers, warns you during and after the scan, and keeps the owners your data already had. Restart Epic Seven to clear it, then scan again.</li>
+  <li><b>A message in the way:</b> if a message or a screen the planner doesn't know is showing, it stops and says so rather than tapping on it. Close the message and start again.</li>
+</ul>
+<ul>
+  <li><b>Everyday use:</b> after your first full read, tick <b>New gear only</b> (the top two rows of each tab, about a minute) and use <b>One character</b> for anyone you regeared. That clicks in the game far less than a full gear read, which is best kept for now and then.</li>
+  <li><b>Gear:</b> every piece in the six gear tabs, about 6 minutes, or up to 15 just after the game has started, while it is still fetching pictures. The planner waits for each screen's pictures; if some stay blank it moves on, and a piece whose portrait was blank keeps the owner your data already had (a piece new to the planner is listed without an owner, so scan again later). The first screen of each tab is saved twice so the highlighted piece is read too. The inventory list doesn't show the gem mark, so a piece that matches one in your previous data in everything but one substat is taken as the same piece with that substat changed by a gem: it keeps its place, gets the new stat and is marked as modified. The result says how many.</li>
+  <li><b>New gear only:</b> see <i>New Gear Scan</i> below, about a minute.</li>
+  <li><b>Artifacts:</b> clicks each artifact, about 10 minutes, and sets every character's artifact and level. It also keeps a small picture of each artifact. The artifact cards don't show names or stats, so each one has to be opened, but the bridge works out from each whole screen exactly how far the list moved, so every row is read once: none twice and none skipped. The +level on each card is checked against its two stats (Attack, Defense or Health, whichever two the artifact has), so a misread badge can't set the wrong level.</li>
+  <li><b>Exclusive equipment:</b> goes through the EE list (the fourth icon on the left of the Inventory), about 2 minutes. Worn EEs are matched to their wearer by the portrait on the card, and the stat under the card is read, so every character's EE is set.</li>
+</ul>
+<p>Reading only artifacts or EEs keeps your gear as it is. Your first read always includes gear, artifacts and exclusive equipment, and <b>New gear only</b> becomes available after it. After you load new gear from Fribbels, a bar above the character panel offers <b>Read artifacts and EEs</b>, because Fribbels' files don't include all of them.</p>
+<p>Exclusive equipment reads keep a picture of each worn EE, and so does the character scan, so EEs show their own art in the character list, the equipment view and the character sheet.</p>
+<ul>
+  <li><b>Read last capture</b> reads the saved screenshots again without touching the game.</li>
+  <li>It reads each piece's set, main stat, substats, level, enhancement and wearer (from the small portrait), and each artifact's name, level and wearer.</li>
+  <li>Pieces you already had keep their roll counts. For new pieces the rolls are estimated, and modified substats can't be seen; a <b>character scan</b> or Fribbels' capture fills those in.</li>
+  <li>Characters released after this version of the planner can't be recognised from their portraits.</li>
+  <li>When the scan finishes, the planner says how many pieces and artifacts it read, and how many had something hard to read. Check those if a build looks odd.</li>
+  <li>The planner uses the newest data it has: a newer inventory scan replaces older Fribbels files, and the other way round.</li>
+</ul>
+<h3>New Gear Scan</h3>
+<p>For gear you just got, tick <b>New gear only</b> instead of a full read. With the Inventory open in the game, the bridge sorts it by <b>Acquisition</b> (newest first), reads the top two rows of each tab (weapon, helmet, armor, necklace, ring, boots) and adds any piece that isn't in your data yet. Everything else is kept as it was. It takes about a minute.</p>
+<h3>Character scan</h3>
+<p>Press <b>Scan [character] in the game</b> after changing a character's gear by hand. The bridge opens the character, reads all six slots, the artifact, the exclusive equipment and the stat panel, and the planner follows the game:</p>
+<ul>
+  <li>pieces the planner had on another character move to this one, and you see where they came from</li>
+  <li><b>gem changes</b> are detected. The game marks a substat changed with a gem by a small circle of arrows after its name in the piece's popup, and the scan looks for it on every line. A marked substat is marked as modified in the planner even if your gear data didn't know, and when the main stat and three substats match, the marked fourth is updated to its new stat and value. The bridge reads the stat names too, so it knows which stat the gem changed to. If it can't tell, the scan result says so instead of guessing.</li>
+  <li>each piece's <b>set</b> is read from its badge on the character screen, so a piece whose set was changed in the game gets its new set in the planner</li>
+  <li>the game's stats are shown next to the planner's, with a button to make the planner match</li>
+</ul>
+
+<h2 id="fribbels">Fribbels mode</h2>
+<p>The first time you open the planner it asks how you want to use it: <b>Fribbels mode</b> or the <b>Full planner</b>. Switch between them any time with the button in the top bar (<b>Fribbels mode</b> or <b>Full planner</b>); your choice is remembered.</p>
+<p>Fribbels mode is for anyone who plans in Fribbels and just wants the auto-equip. It replaces the planner with one page:</p>
+<ul>
+  <li><b>What will change.</b> Three steps:
+    <ol>
+      <li><b>Start from your gear as it is in the game:</b> scan your gear with Fribbels' importer and load its <b>gear.txt</b>, or use the gear already loaded.</li>
+      <li><b>Make your changes in Fribbels, then load its file:</b> build and equip what you want in Fribbels, save, and load the saved file (<b>autosave.json</b> in Documents\FribbelsOptimizerSaves, or a file you exported).</li>
+      <li><b>Check the changes, then equip them:</b> every character with a change, each slot's piece before and after, and who the new piece comes from. Untick anyone to leave them out, tick <b>Test run</b> to find every piece without equipping, and press <b>Equip in the game</b>.</li>
+    </ol></li>
+  <li><b>Changing now / Changed:</b> each character as they're equipped, then how the run ended. Anything that went wrong is under the bell.</li>
+  <li><b>History of changes:</b> the same history as the full planner, with <b>What changed</b>, <b>Put this piece back</b> and <b>Step back to before this</b>.</li>
+  <li><b>Read artifacts and EEs</b> reads every artifact and exclusive equipment from the game's Inventory.</li>
+</ul>
+<p>After a successful run, the game matches Fribbels, so that becomes the new starting point. Pieces Fribbels took off without putting anything on stay on in the game, because the gearer only equips. If Fribbels has pieces the planner doesn't, load a newer gear.txt first. A batch you were building in the full planner is kept aside and comes back afterwards.</p>
+
+<h2 id="owners">Who wears what</h2>
+<p>The planner tracks two views of each piece:</p>
+<ul>
+  <li><b>The game:</b> your last scan, plus anything the planner equipped since.</li>
+  <li><b>The planner:</b> the game, plus pieces you reserved or took off here. Reserved pieces have a dashed outline.</li>
+</ul>
+<p>Searches use the planner's view, so reserved gear stays with its character. <b>Match the game</b> undoes planner-only changes for one character or for all of them. A new scan replaces both views with what the game reports.</p>
+
+<h2 id="inventory">Inventory</h2>
+<p><b>Inventory</b> in the top bar shows everything you have, in three tabs:</p>
+<ul>
+  <li><b>Gear:</b> every piece, with its main stat and each substat in its own column. Filter by slot, set, main stat, rarity, who wears it, a substat and its lowest value, and +15 only. Click a heading to sort (again to reverse) and a row for the piece's details.</li>
+  <li><b>Artifacts:</b> every artifact the planner knows, with its art, class, Attack and Health at +30, and which of your characters use it. Show only those in use, yours, or not on anyone.</li>
+  <li><b>Exclusive equipment:</b> each character's EE stat and value, how good the roll is within its range, and where the value came from. Click a name to open that character.</li>
+</ul>
+
+<h2 id="config">Saving a config</h2>
+<p><b>File &gt; Save config</b> saves one file with your gear, characters, artifacts, EEs, sets, targets, batch, history and every other setting. <b>File &gt; Load config</b> (or dropping the file on the planner) loads it instead of Fribbels, on this PC or another one.</p>
+<ul>
+  <li><b>Starting up:</b> the planner opens on the last config you saved or loaded, and says so for a moment at the bottom. The helper keeps that config next to the settings file, so it's the same in the planner's window and in a browser. <b>File &gt; Refresh from Fribbels</b> or a scan of the game loads newer gear.</li>
+  <li><b>Autosave config on close</b> (in the File menu): when it's ticked, the planner saves the config every time you close it, with whatever gear was open, and starts from it next time. It needs the helper running.</li>
+</ul>
+<h2 id="custom">Adding new characters, artifacts and EEs</h2>
+<p>For characters and artifacts that came out after this version of the planner, or an EE the planner doesn't know yet. Open <b>Characters &gt; + Add new</b>, or <b>Scan game &gt; Add new</b>.</p>
+<ul>
+  <li><b>New character:</b> type the name, element (including Aether), class and base stats (Attack, Health, Defense, Speed, crit chance, crit damage, effectiveness and effect resistance at 6 stars, level 60, no gear), or read them from a screenshot of the character's stats screen.</li>
+  <li><b>New artifact:</b> the name, level, Attack and Health, typed in or read from a screenshot.</li>
+  <li><b>Exclusive equipment:</b> pick the character, the stat and the value.</li>
+  <li><b>From a screenshot:</b> press <b>Use a screenshot</b> and choose a picture, or press <b>Read from the game</b> with the game open on that screen. The helper reads the numbers with Windows' own text reading; check them before saving.</li>
+  <li><b>Your additions</b> lists everything you've added, to change or delete it, and to export it to a file or import one. New characters appear in the roster and the Characters table like any other.</li>
+</ul>
+
+<h2 id="display">Display and accessibility</h2>
+<p>The ☀ button in the top bar switches to light mode (☾ goes back to the dark look). <b>Display</b> opens more options: size, keep one size, higher contrast, reduced motion, a strong keyboard focus outline, colour-blind friendly colours, a wider font, more line spacing, and underlined links. They're saved with your other settings.</p>
+<p>The planner <b>scales with its window</b>. Its layout is made for windows about 1400 to 1900 pixels wide: in a smaller window everything shrinks (down to 70%) instead of being squeezed or cut off, and on a large screen everything grows (up to 160%) instead of leaving empty space. <b>Size</b> makes it smaller or bigger on top of that, and <b>Keep one size</b> turns the scaling off. Ctrl and + or − zooms too, as in any browser.</p>
+
+<h2 id="formulas">How numbers are worked out</h2>
+<table>
+  <tr><th>Value</th><th>Formula</th></tr>
+  <tr><td>Effective health (EHP)</td><td>Health × (1 + Defense ÷ 300)</td></tr>
+  <tr><td>Average hit</td><td>Attack × (1 + crit chance × (crit damage − 1)), with crit chance capped at 100%</td></tr>
+  <tr><td>Crit hit</td><td>Attack × crit damage</td></tr>
+  <tr><td>Gear score</td><td>The same score Fribbels shows for each piece</td></tr>
+</table>
+<p>Final stats follow the game's rules: base stats, plus gear, plus set bonuses based on base stats, plus artifact, imprint and other bonuses, rounded down. EHP is an estimate and leaves out damage reduction, defense penetration and similar effects.</p>
+
+<h2 id="tips">Tips and troubleshooting</h2>
+<table>
+  <tr><th>What you see</th><th>What to do</th></tr>
+  <tr><td>"The planner helper isn't running"</td><td>Press <b>Start the helper</b> or double-click <b>Start E7 planner.bat</b>.</td></tr>
+  <tr><td>"The bridge isn't running"</td><td>Run <b>Start E7 planner.bat</b> and accept the administrator prompt. If the bridge window is open but stopped, close it and start again.</td></tr>
+  <tr><td>"The game window is only … wide"</td><td>Make the game window larger, keeping it 16:9 (for example 1600 × 900).</td></tr>
+  <tr><td>"Could not find [character] in the character list"</td><td>Check the character is in your roster in the game and try again. A character newer than the planner can be added with <b>Characters &gt; + Add new</b>.</td></tr>
+  <tr><td>A slot shows "Not found"</td><td>The piece may have changed in the game (enhanced, gemmed or sold). Scan the character or your inventory, then search again.</td></tr>
+  <tr><td>White or blank boxes in the game</td><td>The game has stopped drawing some images, which also breaks reading. Restart the game.</td></tr>
+  <tr><td>Runs are very slow</td><td>Restart the game. Keep it visible rather than minimised.</td></tr>
+  <tr><td>"Could not install numpy and Pillow"</td><td>Open a terminal and run <code>py -3 -m pip install numpy pillow</code>.</td></tr>
+</table>
+
+<h2 id="privacy">Your data</h2>
+<p>For the full picture of what runs where and when the internet is used, see <b>How it runs locally</b> (a tab in the planner's <b>Guide</b>, and a file in the <code>app</code> folder).</p>
+<ul>
+  <li>Everything stays on your PC. The helper only accepts connections from this computer (<code>127.0.0.1</code>).</li>
+  <li>The planner keeps everything it remembers (settings for each character, locks, reservations, batch, history, recent characters and display options) in a <b>settings file</b>: <code>%LOCALAPPDATA%\E7 Gear Planner\settings.json</code>, with a backup copy beside it (<code>settings.backup.json</code>, at most 10 minutes old). It's outside the planner's folder, so it survives updates, moving the folder and browser clean-ups. The browser's own storage is only a working copy, filled from the file when the planner opens. The helper prints the file's location when it starts.</li>
+  <li><b>Bringing settings over:</b> versions before 3.2 kept settings only in the browser. The first time the planner's window opens with an empty settings file, it offers to bring them over: it opens the planner once in your default browser, which sends what it has to the settings file, and the window reloads with it. If you used a different browser, open <code>app\E7 Gear Planner.html</code> in that browser while the helper runs: a page with settings and an empty settings file sends them across by itself.</li>
+  <li>Scans are saved in the <code>app</code> folder: <code>inventory.json</code> and screenshots under <code>app\bridge\scan</code>. Fribbels' capture also saves <code>gear.txt</code> in your Fribbels folder.</li>
+  <li>The only time anything about you leaves your PC is the optional <b>Fribbels' capture</b>, which sends the recording to Fribbels' decoding service, exactly as Fribbels' own importer does.</li>
+  <li>Character illustrations and artifact pictures are downloaded from e7codex.com when shown. Nothing is sent with them.</li>
+  <li><b>File &gt; Save config</b> writes all of your data into one file, wherever you save it.</li>
+</ul>
+
+<h2 id="pc">What it changes on your PC</h2>
+<ul>
+  <li><b>Python packages:</b> numpy and Pillow, installed into your Python the first time you start.</li>
+  <li><b>Python itself</b>, only if it was missing and you said yes to installing it with winget.</li>
+  <li><b>A link type</b> called <code>e7planner:</code> for your Windows account, so the planner's <b>Start the helper</b> button can run <b>Start E7 planner.bat</b>. It's stored under <code>HKEY_CURRENT_USER\Software\Classes\e7planner</code>.</li>
+  <li><b>The settings file and the planner window's profile</b> in <code>%LOCALAPPDATA%\E7 Gear Planner</code>.</li>
+  <li><b>Files in the <code>app</code> folder:</b> <code>inventory.json</code>, the scan screenshots in <code>bridge\scan</code>, and the bridge's working files (<code>cmd.json</code>, <code>result.json</code>, <code>progress.json</code>, <code>status.json</code>, <code>shot.jpg</code>).</li>
+</ul>
+<p>Nothing else is installed, and nothing runs when the planner's windows are closed.</p>
+
+<h2 id="update">Updating and removing it</h2>
+<h3>Updating</h3>
+<ol class="steps">
+  <li>Close the helper and bridge windows.</li>
+  <li>Copy the new files over the old folder, replacing them. Keep <code>app\inventory.json</code> and <code>app\bridge\scan</code> if you want to keep your last scan.</li>
+  <li>Start <b>Start E7 planner.bat</b> again.</li>
+</ol>
+<p>Your settings, reservations and batch are in the settings file in <code>%LOCALAPPDATA%\E7 Gear Planner</code>, so they survive updates, moving the folder and using a different browser. Your gear is reloaded from your files or a scan.</p>
+<h3>Removing</h3>
+<ol class="steps">
+  <li>Close the helper and bridge windows, then delete the folder.</li>
+  <li>To remove your settings too, delete <code>%LOCALAPPDATA%\E7 Gear Planner</code> (paste it into File Explorer's address bar).</li>
+  <li>Optionally, remove the link type: delete the <code>e7planner</code> key under <code>HKEY_CURRENT_USER\Software\Classes</code> in Registry Editor.</li>
+  <li>Optionally, uninstall numpy and Pillow with <code>py -3 -m pip uninstall numpy pillow</code> if nothing else uses them.</li>
+</ol>
+
+<h2 id="files">Files in the folder</h2>
+<p>The folder has one file to double-click, and everything else in the <code>app</code> folder beside it.</p>
+<table>
+  <tr><th>File</th><th>What it is</th></tr>
+  <tr><td><b>Start E7 planner.bat</b></td><td>Sets up and starts everything, and opens the planner.</td></tr>
+  <tr><td>app\E7 Gear Planner.html</td><td>The planner. You can also open it directly to plan without the helper.</td></tr>
+  <tr><td>app\User Guide.html</td><td>This guide (also under <b>Guide</b> in the planner).</td></tr>
+  <tr><td>app\How it runs locally.html</td><td>How each part runs on your PC, and the optional steps that use the internet.</td></tr>
+  <tr><td>app\README.txt</td><td>A short quick start.</td></tr>
+  <tr><td>app\planner_helper.py</td><td>The helper the planner talks to.</td></tr>
+  <tr><td>app\inv_reader.py, app\inv_templates.json</td><td>Read the inventory screenshots.</td></tr>
+  <tr><td>app\sheet_render.py, app\fonts\</td><td>Draws the character sheet picture when the browser blocks it (in Segoe UI, or Barlow, SIL Open Font License, where Segoe UI is missing).</td></tr>
+  <tr><td>app\fribbels_convert.py</td><td>Turns Fribbels' capture into gear data.</td></tr>
+  <tr><td>app\bridge\</td><td>The bridge, its start file, and the Windows OCR script.</td></tr>
+  <tr><td>app\deps\</td><td>numpy and Pillow for Python 3.11 to 3.14 (Windows, 64-bit).</td></tr>
+  <tr><td>app\inventory.json, app\icons.json, app\cache\</td><td>Created as you use it: your scanned gear, pictures of your artifacts and EEs, and illustrations the helper downloaded.</td></tr>
+</table>
+
+<h2 id="credits">Credits and disclaimer</h2>
+<p>Stat formulas, set bonuses, gear score and gem tables follow <b>Fribbels' Epic 7 Optimizer</b>. Character, artifact and imprint data and icons belong to Smilegate. The planner's text is set in Segoe UI, Windows' own font.</p>
+<div class="box warn">
+  <p>This is an unofficial fan tool and isn't affiliated with or endorsed by Smilegate or Fribbels. Equipping and scanning work by clicking and reading the game window. Check the game's terms of service before using automated features. Use it at your own risk.</p>
+</div>
+
+</main>
+</div>
+</body>
+</html>

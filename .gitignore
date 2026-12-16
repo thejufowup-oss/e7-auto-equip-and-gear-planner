@@ -1,0 +1,34 @@
+# Files the planner creates while you use it: your own data, never commit these
+app/inventory.json
+app/icons.json
+app/custom.json
+app/cache/
+app/capture/
+app/crops/
+app/search_debug.json
+app/scans/
+app/planner_helper.json
+app/bridge/scan/
+app/bridge/scan_new/
+app/bridge/crops/
+app/bridge/cmd.json
+app/bridge/result.json
+app/bridge/progress.json
+app/bridge/status.json
+app/bridge/stop.flag
+app/bridge/restart.flag
+app/bridge/shot.jpg
+app/bridge/shot.png
+app/bridge/scan_hero.png
+app/bridge/scan_slot_*.png
+app/bridge/ocr_tmp.png
+app/bridge/search_debug.json
+gear.txt
+autosave.json
+
+# Python
+__pycache__/
+*.pyc
+
+# numpy and Pillow installers: shipped in the release zip, not kept in the repository
+app/deps/
