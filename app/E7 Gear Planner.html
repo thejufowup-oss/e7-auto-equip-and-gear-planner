@@ -1083,7 +1083,7 @@ table th input,table td input,table td select{font-family:"Segoe UI",Arial,sans-
 <header class="bar">
   <div class="brand">
     <h1>E7 <span>Gear Planner</span></h1>
-    <button class="ver" id="newsBtn" type="button" title="What's new in each version">v3.8</button>
+    <button class="ver" id="newsBtn" type="button" title="What's new in each version">v3.9</button>
     <button class="upd-btn" id="updBtn" type="button" hidden>Update</button>
   </div>
   <nav class="tabs" aria-label="Main">
@@ -1888,19 +1888,25 @@ Epic Seven window</pre>
 <script type="application/json" id="profileData">{}</script>
 <script type="application/json" id="changelogData">[
  {
+  "v": "3.9",
+  "title": "Gear safety guard",
+  "items": [
+   "Safety guard: the bridge checks every click before it is sent and refuses any that lands on a lock button, the sell, extract, store or reset icons, Modify or Enhance, Manage, or the inventory and storage expansion, in the Inventory, the Equip screen and the hero page pop-ups. A refused click stops the run and nothing is pressed.",
+   "The bridge also watches each piece's lock: if a piece that was locked ever shows as unlocked, it stops at once and clicks nothing else. Confirmation dialogs are read before Confirm, and any that mention selling, extracting, resetting, unlocking, enhancing or buying are refused.",
+   "When the game is on a screen that isn't the character screen, the bridge opens the top-right menu and picks Hero, as you would.",
+   "Equip in game runs in the background again: the game window is no longer brought to the front."
+  ]
+ },
+ {
   "v": "3.8",
-  "title": "Equipment Storage and a gear safety guard",
+  "title": "Equipment Storage",
   "items": [
    "Scan game > Read inventory has a new tick box, Equipment Storage. It opens the storage from the Inventory, reads every stored piece tab by tab (it only looks and scrolls), and adds them to your gear marked In storage. It can be read alone, without reading the rest of your gear again.",
    "Stored pieces count as unworn gear, so Best builds, Explore and the piece chooser use them like anything else in your inventory.",
    "Equip in game, batches and Step back take a stored piece out first: the bridge opens the Equipment Storage, finds the piece by its numbers and set, moves it to your inventory (choose, arrow, Confirm), then equips it as usual. A test run finds it without moving it.",
    "If a planned piece isn't in your inventory and the planner didn't know it was stored (gear loaded from Fribbels doesn't say where a piece is kept), the bridge looks in the Equipment Storage before reporting it as not found.",
    "A piece taken out stays in your inventory: stepping back takes it off the character but doesn't put it back into storage.",
-   "Enhancement levels below +15 (the orange badge) are now read from gear cards, instead of showing as +0.",
-   "Safety guard: the bridge checks every click before it is sent and refuses any that lands on a lock button, the sell, extract, store or reset icons, Modify or Enhance, Manage, or the inventory and storage expansion, in the Inventory, the Equip screen and the hero page pop-ups. A refused click stops the run and nothing is pressed.",
-   "The bridge also watches each piece's lock: if a piece that was locked ever shows as unlocked, it stops at once and clicks nothing else. Confirmation dialogs are read before Confirm, and any that mention selling, extracting, resetting, unlocking, enhancing or buying are refused.",
-   "When the game is on a screen that isn't the character screen, the bridge opens the top-right menu and picks Hero, as you would.",
-   "Equip in game runs in the background again: the game window is no longer brought to the front."
+   "Enhancement levels below +15 (the orange badge) are now read from gear cards, instead of showing as +0."
   ]
  },
  {
