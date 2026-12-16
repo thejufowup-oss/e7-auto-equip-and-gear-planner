@@ -1096,6 +1096,8 @@ class Nav:
         title = letters(self.title)
         if 'inventory' in title:
             return 'inventory'
+        if 'storage' in title:
+            return 'storage'                     # the Equipment Storage, a part of the Inventory that the game reopens on
         if 'equip' in title and len(title) <= 7:
             return 'equip'
         search = letters(g.text(SEARCH_BTN_BOX))
@@ -1142,6 +1144,10 @@ class Nav:
                     g.click(TOP_INVENTORY, 4.0)
             elif where == 'heroes' and target == 'inventory':
                 g.click(TOP_INVENTORY, 4.0)
+            elif where == 'storage' and target == 'inventory':
+                g.click(INV_SIDE['gear'], 2.5)                           # the gear list: back in the Inventory proper
+            elif where == 'storage':
+                g.click(ref(BACK_ARROW), 3.0)
             elif where in ('heroes', 'inventory', 'equip', 'titled'):
                 g.click(ref(BACK_ARROW), 3.0)                            # one screen back; the lobby is the last stop
             else:
@@ -1841,6 +1847,87 @@ class Gearer:
                 raise Stop(f'Artifact: after confirming, the screen reads "{title}".')
         self.say('Artifact: equipped', i, status='equipped', read=list(shown))
 
+    # -- pieces kept in the Equipment Storage are moved to the inventory first --
+    def withdraw(self, stored):
+        """stored: [(slot index, slot)]. Finds each piece in the storage by its numbers and set, and moves it to
+        the inventory (choose it, the arrow, Confirm). A piece that is not there is left for the equip step, which
+        looks in the inventory: it may have been taken out already."""
+        g = self.game
+        self.say('Opening the Equipment Storage')
+        storage_open(g, self.say)
+        for i, slot in stored:
+            name, want = slot['slot'], fingerprint(slot)
+            key = slot.get('set')
+            if name not in ST_TABS:
+                continue
+            self.say(f'{name}: looking in the storage', i, status='working', wanted=want)
+            self.look()
+            g.click(ST_TABS[name]); time.sleep(1.4)
+            spot = g.find_word(ST_PICKED, 'Reset')                 # something was chosen already: clear it
+            if spot:
+                g.click_client(*spot); time.sleep(1.0)
+                if g.find_word(ST_PICKED, 'Reset'):
+                    raise Stop(f'{name}: pieces are already chosen in the storage and could not be cleared. Nothing was moved.')
+            found, prev, seen = None, None, 0
+            for page in range(60):
+                now = Frame(g.hwnd).rgb(g.box(ST_LIST), 6)[2]
+                if prev is not None and len(prev) == len(now) and sum(abs(a - b) for a, b in zip(prev[::7], now[::7])) / max(1, len(now[::7])) < 2.5:
+                    break                                    # the list did not move: the end
+                prev = now
+                for row in storage_cards(g):
+                    for card in row:
+                        if not card:
+                            continue
+                        seen += 1
+                        have = [norm(v) for v in card['values']]
+                        if have[:1] == want[:1] and contains(have, want) \
+                                and (not key or 'set unsure' in card['flags'] or card['set'] in (key, key + 'Set')):
+                            found = card; break
+                    if found:
+                        break
+                if found:
+                    break
+                self.look()
+                g.drag_client(*g.p(ST_DRAG[0]), *g.p(ST_DRAG[1]), 450, hold=.5)
+                time.sleep(1.2)
+            if not found:
+                self.say(f'{name}: not in the storage ({seen} checked), looking in the inventory instead', i)
+                continue
+            if self.dry:
+                self.say(f'{name}: found it in the storage (test run, not moving it)', i, status='found', read=found['values'], storage=True)
+                continue
+            self.look()
+            g.click_client(*found['at']); time.sleep(.6)
+            bar = {}
+            def chosen():                                    # the bar slides in: "Equipment Selected 1/20"
+                bar['text'] = g.text(ST_PICKED)
+                return 'selected' in letters(bar['text']) or re.search(r'\d+\s*/\s*20', bar['text'])
+            if not self.wait_for(chosen, 4.0):
+                raise Stop(f'{name}: the piece in the storage could not be chosen (the screen reads "{bar.get("text", "")[:60]}").')
+            digits = re.findall(r'(\d+)\s*/\s*20', bar['text'])
+            if digits and digits[0] != '1':
+                raise Stop(f'{name}: {digits[0]} pieces are chosen in the storage instead of one. Nothing was moved.')
+            self.say(f'{name}: moving it to the inventory', i)
+            self.look()
+            g.click(ST_ARROW); time.sleep(1.0)
+            spot = None
+            end = time.time() + 4
+            while spot is None and time.time() < end:
+                spot = g.find_word(CONFIRM_AREA, 'Confirm')
+                if spot is None:
+                    time.sleep(.3)
+            if spot is None:
+                raise Stop(f'{name}: the game did not ask to confirm the move (the inventory may be full).')
+            self.look()
+            g.click_client(*spot); time.sleep(1.5)
+            end = time.time() + 5
+            while time.time() < end and (g.find_word(CONFIRM_AREA, 'Confirm') or 'storage' not in letters(g.title_text())):
+                time.sleep(.3)
+            if g.find_word(ST_PICKED, 'Reset'):
+                raise Stop(f'{name}: the piece is still chosen after the move, so it may not have gone across.')
+            self.slots[i]['withdrawn'] = True
+            self.say(f'{name}: moved to the inventory', i)
+
     def recover(self, error):
         """After a step failed: if the game is somewhere unexpected (sent back to the lobby, another screen),
         go back to the character's page so the step can be done again. False when that isn't possible or the
@@ -1874,8 +1961,13 @@ class Gearer:
         self.game.need_focus = bool(self.plan.get('focus', True))
         if self.game.need_focus and user.GetForegroundWindow() != self.game.hwnd:
             self.game.front(); time.sleep(1.0)
+        stored = [(i, s) for i, s in enumerate(self.plan.get('slots', [])) if s.get('storage') and not s.get('unequip')]
+        if stored:
+            self.withdraw(stored)
         self.open_hero()
         for i, slot in enumerate(self.plan.get('slots', [])):
+            if self.dry and self.slots[i].get('storage'):
+                continue                                 # a test run leaves it in the storage, so it can't be found on the Equip screen
             started = time.time()
             PROF.clear(); CLICKS.clear()
             while True:
@@ -1885,6 +1977,23 @@ class Gearer:
                 except Stop as error:
                     if not self.recover(error):
                         raise
+            # Not in the inventory, and the planner didn't know it was stored (gear data from Fribbels doesn't say):
+            # look in the Equipment Storage once before giving up on the piece.
+            if self.slots[i].get('status') == 'not found' and not slot.get('storage') and not slot.get('unequip') and not slot.get('owner'):
+                try:
+                    self.withdraw([(i, slot)])
+                    if self.slots[i].get('withdrawn'):
+                        self.open_hero()
+                        self.equip_slot(i, slot)
+                    elif self.slots[i].get('status') != 'found':
+                        self.open_hero()
+                        self.say(f"{slot['slot']}: not in the inventory or the storage", i, status='not found')
+                    else:
+                        self.open_hero()
+                except Stop as error:
+                    if user_stop(error) or not self.recover(error):
+                        raise
+                    self.say(f"{slot['slot']}: not found ({str(error)[:80]})", i, status='not found')
             self.slots[i]['secs'] = round(time.time() - started)
             self.slots[i]['prof'] = {k: round(v, 1) for k, v in PROF.items()}
         if self.art:
@@ -2251,6 +2360,63 @@ def plural(slot):
     return 'armor' if slot == 'Armor' else slot.lower().rstrip('s') + 's'
 
 
+# ---- Equipment Storage (Inventory, bottom-left button): stored pieces on the left, the inventory on the right ----
+# Reference-frame points, measured at 1175 x 661 and scaled by 2882 / 1175.
+_k2 = REF_W / 1175
+_s = lambda x, y: (round(x * _k2), round(y * _k2))
+ST_BTN = _s(50, 615)                              # the storage button at the bottom of the Inventory's side bar
+ST_TABS = {'Weapon': _s(214, 101), 'Helmet': _s(269, 101), 'Armor': _s(324, 101),
+           'Necklace': _s(380, 101), 'Ring': _s(435, 101), 'Boots': _s(490, 101)}
+ST_LIST = _s(120, 178) + _s(650, 661)             # the stored pieces
+ST_DRAG = (_s(390, 545), _s(390, 295))            # two rows, so screens overlap by a full row
+ST_ARROW = _s(694, 383)                           # moves the chosen pieces across
+ST_PICKED = _s(95, 592) + _s(650, 661)            # "Equipment Selected 1/20" and Reset, shown once a piece is chosen
+ST_COUNT = _s(395, 135) + _s(520, 170)            # "73/200"
+
+
+def storage_reader():
+    """inv_reader.py (in the app folder) reads the storage cards. It needs numpy and Pillow."""
+    app = os.path.dirname(HERE)
+    if app not in sys.path:
+        sys.path.insert(0, app)
+    try:
+        import inv_reader
+    except Exception as error:
+        raise Stop(f'Reading the Equipment Storage needs numpy and Pillow for this Python ({error}). '
+                   'Run "Start E7 planner.bat" once, which installs them.')
+    if not hasattr(storage_reader, 'T'):
+        storage_reader.T = inv_reader.Templates(os.path.join(app, 'inv_templates.json'))
+    return inv_reader, storage_reader.T
+
+
+def storage_open(game, say):
+    """Open the Equipment Storage from wherever the game is."""
+    is_open = lambda: 'storage' in letters(game.title_text())
+    if is_open():
+        return
+    nav = Nav(game, say)
+    for _ in range(4):
+        where = nav.settle()
+        if where == 'storage':
+            return
+        if where == 'inventory':
+            time.sleep(.4); game.click(ST_BTN); time.sleep(2.2)
+        elif where in ('heroes', 'lobby'):
+            game.click(TOP_INVENTORY, 4.0)                 # the game may reopen the Inventory straight on the storage
+        else:
+            nav.to('inventory')
+    if not is_open():
+        raise Stop('The Equipment Storage did not open from the Inventory.')
+
+
+def storage_cards(game):
+    """The stored pieces on screen now: rows of [card or None] * 3, each card with 'at' (client x, y)."""
+    reader, T = storage_reader()
+    from PIL import Image as _Image
+    w, h, data = Frame(game.hwnd).rgb((0, 0, game.size[0], game.size[1]))
+    return reader.read_storage_screen(T, _Image.frombytes('RGB', (w, h), bytes(data)))
+
+
 class InvScan:
     def __init__(self, game, plan, ident):
         self.game, self.plan, self.ident = game, plan, ident
@@ -2545,6 +2711,51 @@ class InvScan:
             g.drag_client(*g.p(INV_DRAG[0]), *g.p(INV_DRAG[1]), 450, hold=.5)
             time.sleep(1.2)
 
+    def storage(self):
+        """Every stored piece: each gear tab of the Equipment Storage, screen by screen."""
+        g = self.game
+        for attempt in range(3):
+            try:
+                for slot in ST_TABS:
+                    if self.info['pages'].get('storage:' + slot + ':done'):
+                        continue
+                    self.storage_tab(slot)
+                    self.info['pages']['storage:' + slot + ':done'] = 1
+                break
+            except Stop as stop:
+                if user_stop(stop) or attempt == 2:
+                    raise
+                self.say(f'The game left the Equipment Storage ({str(stop)[:70]}): going back')
+        for slot in ST_TABS:
+            self.info['pages'].pop('storage:' + slot + ':done', None)
+        count = re.search(r'(\d+)\s*/\s*(\d+)', g.text(ST_COUNT).replace(' ', ''))
+        if count:
+            self.info['stored'] = int(count.group(1))
+        Nav(g, self.say).to('inventory')                 # leave the storage, so the game doesn't reopen on it
+
+    def storage_tab(self, slot):
+        g = self.game
+        storage_open(g, self.say)
+        self.stop_requested()
+        time.sleep(.3); g.click(ST_TABS[slot]); time.sleep(1.6)
+        n, prev = 0, None
+        while n < 60:
+            self.stop_requested()
+            self.say(f'Storage: {plural(slot)}, screen {n + 1}')
+            if 'storage' not in letters(g.title_text()):
+                raise Stop(f'The game left the Equipment Storage while reading the {plural(slot)}.')
+            time.sleep(.5)
+            now = self.sample(ST_LIST)
+            if prev is not None and self.same(prev, now):
+                break                                   # the list did not move: this was the last screen
+            path = os.path.join(self.base, 'storage', f'{slot}_{n:03d}.png')
+            Frame(g.hwnd).save_png(path, (0, 0, g.size[0], g.size[1]))
+            self.info['pages']['storage ' + slot] = n + 1
+            prev = now; n += 1
+            time.sleep(.3)
+            g.drag_client(*g.p(ST_DRAG[0]), *g.p(ST_DRAG[1]), 450, hold=.5)
+            time.sleep(1.2)
+
     def run(self):
         import shutil
         what = self.plan.get('what', ['gear', 'artifact'])
@@ -2561,6 +2772,8 @@ class InvScan:
             self.part('artifacts', self.artifacts)
         if 'ee' in what:
             self.part('exclusive equipment', self.ees)
+        if 'storage' in what:
+            self.storage()
         info = dict(self.info, client=list(g.size), time=int(time.time() * 1000), what=what, newest=self.newest,
                     rows=int(self.plan.get('rows') or 2) if self.newest else None)
         # Parts read on an earlier run stay on disk, so their index is kept too: "Read last capture" can still

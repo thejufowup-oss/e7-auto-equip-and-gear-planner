@@ -307,10 +307,11 @@ def read_level(img):
     return _read_colored(img, yellow)
 
 def read_enhance(img):
-    """'+15' badge: white digits on a red badge. No badge means +0."""
+    """'+15' badge: white digits on a red badge (orange below +15). No badge means +0."""
     a = np.asarray(img.convert('RGB')).astype(int)
     red = ((a[:, :, 0] > 150) & (a[:, :, 1] < 70) & (a[:, :, 2] < 70)).mean()
-    if red < .08: return 0
+    orange = ((a[:, :, 0] > 200) & (a[:, :, 1] > 90) & (a[:, :, 1] < 175) & (a[:, :, 2] < 70)).mean()   # below +15 the badge is orange
+    if red < .08 and orange < .08: return 0
     def white(a):
         m = a.min(2) > 207                           # strict enough that the + and the 1 stay apart
         # Item art that hasn't been drawn yet is a white block under the badge: drop white that reaches the
@@ -487,6 +488,115 @@ def read_gear(scan_dir, T=None, roster=None, progress=None, first_rows=None):
             rows.extend(page_rows[k:])
             if progress: progress(slot, os.path.basename(path))
         out.extend(card for r in rows for card in r if card)
+    return out
+
+# ---------- equipment storage ----------
+# The Equipment Storage screen (Inventory, bottom-left button) shows stored pieces on the left, three to a row, drawn
+# like the inventory's cards but a little larger. The screenshot is brought to the size where a card is the size the
+# reader knows (a 2350-wide screenshot becomes 1482 wide), and the same card reader is used.
+ST_SCALE = 1482 / 2350
+ST_X0, ST_CP, ST_P = 165, 220.3, 157.47     # first card x, column pitch, row pitch at that size
+ST_TOP = 196                                # cards above this line are under the sort buttons
+ST_COLS = 3
+
+def storage_page(src):
+    """A storage screenshot (path or image) at the reader's size, with the full-size picture kept for the numbers."""
+    full = (Image.open(src) if isinstance(src, str) else src).convert('RGB')
+    w = round(full.width * ST_SCALE)
+    im = full.resize((w, round(full.height * w / full.width)), Image.BILINEAR)
+    im.full = full
+    return im
+
+def _icon_fit(T, im, x0, t):
+    return float(np.mean([T.best('icon', vec_gray(img))[1] for img in card_parts(im, x0, t)['icons']]))
+
+def storage_row_tops(T, im):
+    """Tops of the full rows of cards on a storage screen. The list scrolls freely, so the rows are found by
+    where the stat icons fit best."""
+    best = (0.0, None)
+    span = int(ST_P) + 1
+    for t0 in range(ST_TOP, ST_TOP + span):
+        fits = []
+        t = float(t0)
+        while t + 140 <= im.height:
+            fits += [_icon_fit(T, im, ST_X0 + c * ST_CP, round(t)) for c in range(ST_COLS)]
+            t += ST_P
+        good = [f for f in fits if f > .8]
+        score = sum(good)
+        if score > best[0]:
+            best = (score, t0)
+    if best[1] is None:
+        return []
+    tops, t = [], float(best[1])
+    while t + 140 <= im.height:
+        tops.append(round(t)); t += ST_P
+    return tops
+
+def read_storage_card(T, im, x0, t):
+    """One stored piece, or None for an empty place. Stored gear is never worn, so there is no owner."""
+    if _icon_fit(T, im, x0, t) < .6:
+        return None
+    parts = card_parts(im, x0, t)
+    icons = [T.best('icon', vec_gray(img))[0] for img in parts['icons']]
+    values = card_values(im, x0, t, icons)
+    if not values[0]:
+        return None
+    while len(values) > 2 and not values[-1]:
+        values, icons = values[:-1], icons[:-1]       # a piece below +12 can have fewer than four substats: the last lines are empty
+    flags, stats = [], []
+    for ic, txt in zip(icons, values):
+        n = parse_num(txt)
+        if n is None:
+            flags.append('unread value'); continue
+        stats.append({'type': stat_type(ic, txt), 'value': n})
+    x0r = round(x0)
+    set_name, set_score = T.best('set', vec_rgb(im.crop((x0r + 72, t + 69, x0r + 104, t + 101))))
+    if set_score < .75: flags.append('set unsure')
+    lv, lv_score = T.best('levelfull', vec_gray(parts['level']))
+    if lv_score >= .35:                      # a piece without the lock scores lower, but still reads right
+        level = int(lv)
+    else:
+        d2, _ = T.best('level2', vec_yellow(im.crop((x0r + 19, t + 3, x0r + 36, t + 24))))
+        level = int(T.level_by_digit.get(d2) or 0)
+    enh = read_enhance(parts['enh'])
+    if enh is None: enh = 15; flags.append('enhance unsure')
+    rank, _ = T.best('rank', vec_rgb(parts['frame'], 8))
+    f = (im.full.width / im.width) if getattr(im, 'full', None) is not None else 1
+    return {'values': values, 'icons': icons, 'main': stats[0] if stats else None, 'substats': stats[1:],
+            'set': set_name, 'level': level, 'enhance': enh, 'rank': rank, 'owner': None, 'ownerScore': 0, 'ownerCands': [],
+            'flags': flags, 'storage': True,
+            'at': (round((x0r + 52) * f), round((t + 55) * f))}     # the middle of its picture on the screenshot
+
+def read_storage_screen(T, src):
+    """Every full card on one storage screenshot: rows of [card or None] * 3."""
+    im = storage_page(src)
+    return [[read_storage_card(T, im, ST_X0 + c * ST_CP, t) for c in range(ST_COLS)] for t in storage_row_tops(T, im)]
+
+def read_storage(scan_dir, T=None, progress=None):
+    """All stored pieces in the scan, per slot, with the rows two screens share counted once."""
+    T = T or Templates()
+    d = os.path.join(scan_dir, 'storage')
+    out = []
+    for slot in SLOTS:
+        files = sorted(os.path.join(d, f) for f in os.listdir(d) if f.startswith(slot + '_') and f.endswith('.png')) if os.path.isdir(d) else []
+        rows = []
+        for path in files:
+            page_rows = [r for r in read_storage_screen(T, path) if any(r)]
+            for r in page_rows:
+                for card in r:
+                    if card:
+                        card['gear'] = slot
+                        card['sig'] = (tuple(card['values']), card['enhance'])     # the five numbers and the badge: the steadiest parts
+            sig = lambda r: tuple(c['sig'] if c else None for c in r)
+            k = 0
+            for n in range(min(len(rows), len(page_rows)), 0, -1):
+                if [sig(r) for r in rows[-n:]] == [sig(r) for r in page_rows[:n]]:
+                    k = n; break
+            rows.extend(page_rows[k:])
+            if progress: progress(slot, os.path.basename(path))
+        out.extend(card for r in rows for card in r if card)
+    for card in out:
+        card.pop('at', None)
     return out
 
 # ---------- artifacts ----------

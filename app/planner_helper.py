@@ -316,6 +316,17 @@ def gem_marks(image):
     return out
 
 
+def replace_retry(src, dst, tries=12):
+    """os.replace, tried again for a moment: Windows refuses it while the bridge has the file open to read it."""
+    for n in range(tries):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if n == tries - 1:
+                raise
+            time.sleep(.08)
+
+
 def bridge_status():
     beat = _read('status.json') or {}
     alive = bool(beat) and time.time() * 1000 - beat.get('time', 0) < 6000
@@ -384,7 +395,7 @@ class InvScan:
             return False, 'The bridge cannot see Epic Seven. Start the game first.'
         if st['busy']:
             return False, 'The bridge is busy with another run.'
-        what = [w for w in req.get('what', ['gear', 'artifact']) if w in ('gear', 'artifact', 'ee')] or ['gear', 'artifact']
+        what = [w for w in req.get('what', ['gear', 'artifact']) if w in ('gear', 'artifact', 'ee', 'storage')] or ['gear', 'artifact']
         self.roster = req.get('roster') or None
         self.ee_types = req.get('eeTypes') or {}
         self.newest = bool(req.get('newest'))                 # New Gear Scan: top rows of each tab, newest first
@@ -397,7 +408,7 @@ class InvScan:
         tmp = os.path.join(BRIDGE, 'cmd.json.tmp')
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(cmd, f)
-        os.replace(tmp, os.path.join(BRIDGE, 'cmd.json'))
+        replace_retry(tmp, os.path.join(BRIDGE, 'cmd.json'))
         self.state, self.message, self.summary, self.result = 'capturing', '', None, None
         log('Inventory scan sent to the bridge.')
         return True, ''
@@ -415,7 +426,7 @@ class InvScan:
         self.roster = req.get('roster') or None
         self.ee_types = req.get('eeTypes') or {}
         self.newest = False
-        self.reread_what = [w for w in (req.get('what') or []) if w in ('gear', 'artifact', 'ee')] or None
+        self.reread_what = [w for w in (req.get('what') or []) if w in ('gear', 'artifact', 'ee', 'storage')] or None
         self.state, self.message, self.summary, self.result = 'capturing', '', None, None
         self.start_reading()
         return True, ''
@@ -454,8 +465,13 @@ class InvScan:
                 self.read_progress = 'Reading gear'
                 cards = inv_reader.read_gear(scan_dir, T, roster, lambda slot, page: setattr(self, 'read_progress', f'Reading {slot.lower().rstrip("s")}s ({page})'),
                                              first_rows=int(info.get('rows') or 2) if newest else None)
+            stored = []
+            if 'storage' in what and not newest:
+                self.read_progress = 'Reading the equipment storage'
+                stored = inv_reader.read_storage(scan_dir, T, lambda slot, page: setattr(self, 'read_progress', f'Reading stored {slot.lower().rstrip("s")}s ({page})'))
             unread = [c for c in cards if 'unread value' in (c.get('flags') or [])]
-            if len(unread) > max(2, len(cards) // 5):
+            unread += [c for c in stored if 'unread value' in (c.get('flags') or [])]
+            if len(unread) > max(2, (len(cards) + len(stored)) // 5):
                 # so many broken cards means the screens themselves were off (a message in the way, a list still moving)
                 raise RuntimeError(f'{len(unread)} of the {len(cards)} pieces on the saved screens could not be read, so nothing was changed. '
                                    'Check the game shows the gear list normally, then scan again.')
@@ -471,9 +487,16 @@ class InvScan:
                 ees = inv_reader.read_ees(scan_dir, T, roster, getattr(self, 'ee_types', {}),
                                           lambda n, total: setattr(self, 'read_progress', f'Reading exclusive equipment ({n} of {total})'))
                 save_icons('ees', {e['owner']: e.pop('icon') for e in ees if e.get('icon')})
+            was_stored = [it for it in (prev or {}).get('items') or [] if it.get('storage')]
             if 'gear' not in what and not newest:
                 gear = {'items': list((prev or {}).get('items') or []), 'heroes': list((prev or {}).get('heroes') or [])}
                 summary = {'items': len(gear['items']), 'heroes': len(gear['heroes']), 'gearKept': True}
+                if 'storage' in what:            # the storage alone: the rest of your gear stays as it is
+                    got, s2 = merge_inventory(stored, {'items': was_stored, 'heroes': gear['heroes']})
+                    for it in got['items']:
+                        it['id'] = it['id'] if not str(it['id']).startswith('inv-') else f"st-{str(it['id'])[4:]}-{int(time.time())}"
+                    gear['items'] = [it for it in gear['items'] if not it.get('storage')] + got['items']
+                    summary.update(items=len(gear['items']), new=s2['new'], matched=s2['matched'], flagged=s2['flagged'])
                 gear['artifacts'] = list((prev or {}).get('artifacts') or [])
                 if 'artifact' in what:
                     gear['artifacts'] = [{k: a[k] for k in ('name', 'atk', 'hp', 'enhance', 'owner', 'ownerScore')} | {'worn': bool(a.get('owner') or a.get('flags'))} for a in arts]
@@ -481,17 +504,26 @@ class InvScan:
                 gear, summary = merge_new(cards, prev)
                 gear['artifacts'] = list((prev or {}).get('artifacts') or [])
             else:
-                gear, summary = merge_inventory(cards, prev)
+                gear, summary = merge_inventory(cards + stored, prev)
+                for it in gear['items']:
+                    if it.get('storage') and str(it['id']).startswith('inv-'):
+                        it['id'] = f"st-{str(it['id'])[4:]}-{int(time.time())}"      # ids are numbered per read: keep stored ones apart and unique
+                if 'storage' not in what:        # the storage wasn't read this time: what was in it is still there
+                    used = {str(it.get('id')) for it in gear['items']}
+                    gear['items'] += [it for it in was_stored if str(it.get('id')) not in used]
+                    summary['items'] = len(gear['items'])
                 gear['artifacts'] = [{k: a[k] for k in ('name', 'atk', 'hp', 'enhance', 'owner', 'ownerScore')} | {'worn': bool(a.get('owner') or a.get('flags'))} for a in arts]
                 if 'artifact' not in what:
                     gear['artifacts'] = list((prev or {}).get('artifacts') or [])
             gear['ees'] = ees if 'ee' in what else list((prev or {}).get('ees') or [])
             gear['source'] = 'inventory-scan'
+            summary.update(stored=sum(1 for it in gear['items'] if it.get('storage')), storageRead='storage' in what and not newest,
+                           storedCount=info.get('stored'))
             summary.update(artifacts=len(arts), artifactsWorn=sum(1 for a in arts if a['owner'] or a.get('flags')),
                            artifactsUnknown=sum(1 for a in arts if not a['owner'] and a.get('flags')),
                            blank=int(info.get('blank') or 0), screens=int(info.get('screens') or 0), ees=len(ees),
                            what=what, time=int(time.time() * 1000), newest=newest)
-            if cards or 'gear' not in what:
+            if cards or stored or 'gear' not in what:
                 with open(INV_FILE + '.tmp', 'w', encoding='utf-8') as f:
                     json.dump(gear, f)
                 os.replace(INV_FILE + '.tmp', INV_FILE)
@@ -642,6 +674,8 @@ def merge_inventory(cards, prev):
             enhance = max(enhance, it['enhance'])     # the same piece: enhancement never goes down, so a low reading is a misread
         row.update(gear=c['gear'], set=c['set'], level=level, enhance=enhance, main=main,
                    p=by_name[owner]['id'] if owner else None, flags=c.get('flags') or [])
+        if c.get('storage'):
+            row['storage'] = True                 # kept in the Equipment Storage: the bridge takes it out before equipping it
         items.append(row)
     summary = {'items': len(items), 'matched': matched, 'new': new, 'ownerChanges': moved, 'flagged': flagged,
                'heroes': len(heroes), 'level0': 0, 'gems': regems}
@@ -788,7 +822,7 @@ def start_equip(body, scan=False):
         tmp = os.path.join(BRIDGE, 'cmd.json.tmp')
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(cmd, f)
-        os.replace(tmp, os.path.join(BRIDGE, 'cmd.json'))
+        replace_retry(tmp, os.path.join(BRIDGE, 'cmd.json'))
     except OSError as e:
         return False, f'Could not hand the plan to the bridge: {e}'
     if scan:
@@ -1224,6 +1258,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, dict(UPDATES.check(bool(req.get('force'))), ok=True))
             ok, msg = UPDATES.install()
             return self._send(200 if ok else 409, dict(UPDATES.status(), ok=ok, error=msg or None))
+        if self.path == '/inventory/unstore':        # pieces the gearer took out of the Equipment Storage
+            length = min(self._clen(), 200000)
+            body = self.rfile.read(length).decode('utf-8', 'replace') if length else ''
+            try:
+                ids = {str(x) for x in (_obj(body).get('ids') or [])}
+                d = read_json_file(INV_FILE)[0]
+                if ids and isinstance(d, dict) and isinstance(d.get('items'), list):
+                    n = 0
+                    for it in d['items']:
+                        if isinstance(it, dict) and it.get('storage') and str(it.get('id')) in ids:
+                            del it['storage']; n += 1
+                    if n:
+                        with open(INV_FILE + '.tmp', 'w', encoding='utf-8') as f:
+                            json.dump(d, f)
+                        os.replace(INV_FILE + '.tmp', INV_FILE)
+                return self._send(200, {'ok': True})
+            except (ValueError, OSError):
+                return self._send(400, {'ok': False})
         if self.path == '/window':
             return self._send(200, {'ok': open_window()})
         if self.path == '/open-import':          # the planner page in the default browser, to send its saved settings over

@@ -31,6 +31,7 @@ changes, or put back single pieces.
 - **Gem suggestions**: what each build could reach with one changed substat per piece
 - **Equip in the game**: finds each piece, checks it matches exactly and equips it, with a test run that equips nothing
 - **Artifacts too**: equips the chosen artifact from your spare artifacts, or replaces the one that is on
+- **Equipment Storage**: reads the gear you keep in storage, uses it in builds, and takes a piece out before equipping it
 - **Batches**: queue several characters, fill slots others lose, swap single pieces
 - **Choose pieces yourself** from the equipment card, with filters for up to four substats
 - **Scans from the game**: your whole inventory, new gear only, artifacts, exclusive equipment, or one character's gear, artifact, EE and stats
