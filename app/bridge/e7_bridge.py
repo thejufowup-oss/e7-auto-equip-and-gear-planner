@@ -964,7 +964,7 @@ def on_equip_screen(game, tries=3):
 
 
 # ---- Recorded gear sequence (v4) ----
-# Every position and wait below was recorded by hand on 13 Dec 2026, clicking one step at a time
+# Every position and wait below was recorded by hand, clicking one step at a time
 # on a 2896 x 1629 client, and is replayed exactly: plain clicks, fixed waits, and a single screen
 # check only where a decision is needed. (Watching the screen continuously around clicks made the
 # game drop them, so the gearer never does that.)

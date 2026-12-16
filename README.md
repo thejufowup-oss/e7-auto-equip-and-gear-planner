@@ -96,6 +96,19 @@ off it while the bridge works. **F8** stops a run.
 The full guide is in `app/User Guide.html`, and is also under **Help › Guide**
 in the planner.
 
+## Updating
+
+From version 3.6, the planner updates itself. When a new release is out, an
+**Update** button appears next to the version number. It shows what's new, and
+nothing is downloaded until you press **Update and restart**. The release zip is
+only installed if its SHA-256 checksum matches `SHA256SUMS.txt` in the release.
+Your gear, scans and settings are kept, the replaced files go into a `previous`
+folder, and if the new version doesn't start, the old one is put back.
+
+The planner checks for a new version when it opens. Turn that off under
+**Settings › Check for updates automatically**; **Help › Check for updates**
+still works. On 3.5 or older, download the new zip and unzip it over your folder.
+
 ## How it works
 
 | Part | What it is | What it does |
@@ -104,11 +117,12 @@ in the planner.
 | Helper | `app/planner_helper.py`, listening on `127.0.0.1:8765` | Connects the page to your PC: reads gear files, starts scans and equips, reads inventory screenshots |
 | Bridge | `app/bridge/e7_bridge.py` | Reads the game window (Windows' built-in OCR) and sends clicks to it, without moving your mouse pointer |
 
-- **No accounts, no tracking, no update checks.** The helper only accepts
-  requests from the same PC.
+- **No accounts and no tracking.** The helper only accepts requests from the same PC.
 - **Nothing about you is sent anywhere.** The only internet use is downloading
-  character illustrations and artifact art from e7codex.com, and the optional
-  Fribbels capture, which uses Fribbels' own decoding service.
+  character illustrations and artifact art from e7codex.com, checking this
+  repository's releases on GitHub for a new version (can be turned off), downloading
+  an update when you choose to, and the optional Fribbels capture, which uses
+  Fribbels' own decoding service.
 - **It never edits the game or its files.** It doesn't read or change game
   memory and doesn't decode game traffic itself. It only reads what's on screen and
   clicks, as you would. It never changes gems, enhances or sells anything.
@@ -124,6 +138,8 @@ Start E7 planner.bat        starts the bridge and the helper, then opens the pla
 app/
   E7 Gear Planner.html      the planner (HTML, CSS and JavaScript in one file)
   planner_helper.py         local helper
+  updater.py                checks for, verifies and installs updates from this repository's releases
+  VERSION                   the version number the updater compares
   inv_reader.py             reads inventory screenshots
   inv_templates.json        picture templates for the reader
   fribbels_convert.py       converts inventory reads to Fribbels' gear format
