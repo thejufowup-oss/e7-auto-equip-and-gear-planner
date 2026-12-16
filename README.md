@@ -4,6 +4,8 @@
 
 A gear planner for Epic Seven based off of Fribbels with built-in auto-equip and batch account gearing.
 
+This app will click your game window with emulated clicks (the same method as E7 Secret Shop Auto Refresher) and swap your gear.
+
 An unofficial fan tool for **Epic Seven on PC (Windows)**. It isn't affiliated
 with Smilegate or with Fribbels' optimizer.
 
