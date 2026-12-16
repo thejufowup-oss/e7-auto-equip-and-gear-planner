@@ -571,6 +571,9 @@ class Game:
         if BACKGROUND:
             for dx in (-2, 0):                           # arrive like a real pointer does
                 self.post_mouse(WM_MOUSEMOVE, x + dx, y); time.sleep(.02)
+            if self.pointer_on_game():                   # the game would take the press where your pointer is
+                raise Stop('Your mouse moved onto the game window just before a click, so I stopped. Nothing was '
+                           'clicked. Keep the mouse off the game and start again.')
             self.post_mouse(WM_LBUTTONDOWN, x, y, MK_LBUTTON); time.sleep(hold)
             self.post_mouse(WM_LBUTTONUP, x, y)
             return
@@ -645,17 +648,32 @@ class Game:
         if watch:
             self.lock_watch()
         fx, fy = x * guard.FRAME_W / self.size[0], y * guard.FRAME_H / self.size[1]
-        if not guard.hits(fx, fy):
+        found = guard.hits(fx, fy)
+        if not found:
             return
         screen = guard.screen_of(self.title_text())
+        if screen == 'unknown':                                   # title not read: look once more before
+            time.sleep(.3)                                        # treating every screen's buttons as forbidden
+            screen = guard.screen_of(self.title_text())
+        if screen == 'hero' and any(sc == 'heropage' for sc, _, _ in found):
+            if (any(w in letters(self.text(SEARCH_BTN_BOX)) for w in ('search', 'cancel'))
+                    or 'unequipall' in letters(self.text(HERO_PAGE_LABEL))):
+                why = guard.refused('heropage', fx, fy)
+                if why:
+                    raise Stop(f'Safety guard: refused a click on {why} (hero page). Nothing was pressed. '
+                               'The bridge never locks, unlocks, sells, extracts, stores, resets or modifies gear.')
         words = None
-        if any(kind == 'word' for sc, _, kind in guard.hits(fx, fy) if sc == screen):
+        if any(kind == 'word' for sc, _, kind in found if sc == screen or screen == 'unknown'):
             r = 40 * self.size[0] / guard.FRAME_W
             words = [t[0] for t in self.read((round((x - 2 * r) / self.sx), round((y - r / 2) / self.sy),
                                               round((x + 2 * r) / self.sx), round((y + r / 2) / self.sy)))]
-        why = guard.refused(screen, fx, fy, words)
+        filter_open = False
+        if words is not None and guard.refused(screen, fx, fy, words):
+            filter_open = 'displayformat' in letters(self.text(EQUIP_FILTER_SIGN))   # the filter covers the button
+        why = guard.refused(screen, fx, fy, words, filter_open)
         if why:
-            raise Stop(f'Safety guard: refused a click on the {why} ({screen} screen). Nothing was pressed. '
+            seen = f' Under the click: "{" ".join(words)[:40]}".' if words else ''
+            raise Stop(f'Safety guard: refused a click on the {why} ({screen} screen). Nothing was pressed.{seen} '
                        'The bridge never locks, unlocks, sells, extracts, stores, resets or modifies gear.')
 
     def confirm_ok(self, flow, allow=()):
@@ -676,10 +694,16 @@ class Game:
         self.check()
         self.guard(x1, y1)
         self.guard(x2, y2, watch=False)
+        gap = .2 - (time.time() - Frame.last)                     # keep clear of the guard's capture, as clicks do
+        if gap > 0:
+            time.sleep(gap)
         if BACKGROUND:
             ms = max(200, min(500, ms))          # the Refresher's tested range for posted drags
             steps = max(6, ms // 16)
             self.post_mouse(WM_MOUSEMOVE, x1, y1); time.sleep(.03)
+            if self.pointer_on_game():
+                raise Stop('Your mouse moved onto the game window just before a drag, so I stopped. Nothing was '
+                           'clicked. Keep the mouse off the game and start again.')
             self.post_mouse(WM_LBUTTONDOWN, x1, y1, MK_LBUTTON); time.sleep(.04)
             for i in range(1, steps + 1):
                 self.post_mouse(WM_MOUSEMOVE, x1 + (x2 - x1) * i // steps, y1 + (y2 - y1) * i // steps, MK_LBUTTON)
@@ -928,6 +952,8 @@ def panel_values(game, box):
 # Extra layout, measured on the hero page / Equip screen (reference frame as above).
 SEARCH_BTN = (2159, 209)            # "Search" (reads "Cancel" while a search is active)
 SEARCH_BTN_BOX = (2000, 160, 2300, 260)
+EQUIP_FILTER_SIGN = (880, 340, 1450, 425)      # "Display Format", the heading of the Equip screen's filter window
+HERO_PAGE_LABEL = (1640, 1490, 1900, 1585)    # "Unequip All" under its button: only the hero page has it
 # Hero screen search (reference frame): the Search/Cancel button, the popup's text box and its result rows.
 SEARCH_BTN = (2151, 208)
 SEARCH_INPUT = (1695, 339)
@@ -1191,7 +1217,6 @@ class Nav:
     def to(self, target):
         """Go to 'lobby', 'heroes' (the character screen) or 'inventory' from wherever the game is."""
         g, names = self.game, {'lobby': 'the lobby', 'heroes': 'the character screen', 'inventory': 'the Inventory'}
-        last = None
         for step in range(9):
             where = self.settle()
             if where == target:
@@ -1225,7 +1250,6 @@ class Nav:
                 g.click(ref(BACK_ARROW), 3.0)                            # one screen back; the lobby is the last stop
             else:
                 break
-            last = where
         seen = f' (the screen reads "{self.title}")' if self.title.strip() else ''
         raise Stop(f'Could not get to {names[target]}{seen}. Close any message or menu in the game, or open the lobby, '
                    'and start again.')
@@ -2223,12 +2247,12 @@ class Gearer:
             for box in (() if found else (EE_STAT_ROW, EE_POPUP)):
                 words = g.read(box)
                 rows = []
-                for w in sorted(words, key=lambda w: ((w[2] + w[4]) / 2, w[1])):
-                    mid = (w[2] + w[4]) / 2
-                    if rows and abs(rows[-1][0] - mid) < max(8, (w[4] - w[2]) * .6):
-                        rows[-1][1].append(w)
+                for wd in sorted(words, key=lambda t: ((t[2] + t[4]) / 2, t[1])):
+                    mid = (wd[2] + wd[4]) / 2
+                    if rows and abs(rows[-1][0] - mid) < max(8, (wd[4] - wd[2]) * .6):
+                        rows[-1][1].append(wd)
                     else:
-                        rows.append([mid, [w]])
+                        rows.append([mid, [wd]])
                 lines = [' '.join(x[0] for x in sorted(r[1], key=lambda x: x[1])) for r in rows]
                 text = ' | '.join(lines)
                 for line in lines:
@@ -2656,7 +2680,6 @@ class InvScan:
             self.info['pages'][slot] = 1
 
     def gear(self):
-        g = self.game
         if self.newest:
             return self.part('new gear', self.newest_gear)
         for slot in INV_TABS:
@@ -2942,6 +2965,14 @@ def run_actions(game, actions):
         kind, args = action[0], action[1:]
         if kind == 'click':   # ["click", x, y] or ["click", x, y, hold_seconds]
             game.click_client(int(args[0]), int(args[1]), min(max(float(args[2]), .03), 1.5) if len(args) > 2 else .08)
+        elif kind == 'openhero':    # ["openhero", name, element, role]: open that hero's page and stay there
+            Gearer(game, {'hero': args[0], 'element': args[1] if len(args) > 1 else '',
+                          'role': args[2] if len(args) > 2 else '', 'slots': []}, 0).open_hero()
+            log.append({'openhero': args[0]})
+        elif kind == 'lockstate':   # ["lockstate"]: the screen and each gear panel's lock as the guard sees it. No click.
+            states = guard.lock_states(game._rgb_frame(Frame(game.hwnd)))
+            log.append({'screen': guard.screen_of(game.title_text()), 'title': game.title_text()[:40],
+                        'locks': {k: v[0] for k, v in states.items()}})
         elif kind == 'guardtest':   # ["guardtest", x, y]: would the guard allow a click here? Nothing is clicked.
             try:
                 game.guard(int(args[0]), int(args[1]))

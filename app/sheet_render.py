@@ -2,7 +2,6 @@
 back from a page (canvas fingerprinting protection). The steps are the same 2D-canvas calls the planner made."""
 import base64
 import io
-import math
 import os
 import re
 import urllib.request

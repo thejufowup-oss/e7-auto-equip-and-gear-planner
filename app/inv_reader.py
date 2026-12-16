@@ -631,7 +631,6 @@ def read_artifacts(scan_dir, T=None, roster=None, progress=None):
         if os.path.exists(det_path):
             d = Image.open(det_path).convert('RGB')
             f = d.width / 455
-            box = lambda b: tuple(round(v * f) for v in b)
             dd = d.resize((455, round(d.height / f)), Image.BILINEAR) if abs(f - 1) > .02 else d
             a, h, rec['enhance'] = read_artifact_detail(dd)
             if a is not None: rec['atk'] = a

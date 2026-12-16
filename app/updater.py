@@ -300,7 +300,7 @@ def apply(root):
         except OSError:
             pass
     # The bridge loads its new file without closing its window: "reload" makes it exit, and Start bridge.bat starts it again.
-    if bridge_up and 'app/bridge/e7_bridge.py' in record['replaced'] + record['added']:
+    if bridge_up and any(r.startswith('app/bridge/') and r.endswith('.py') for r in record['replaced'] + record['added']):
         cmd = os.path.join(root, 'app', 'bridge', 'cmd.json')
         _write_json(cmd, {'id': int(time.time() * 1000), 'reload': True})
     return info['version']

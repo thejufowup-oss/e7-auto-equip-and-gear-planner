@@ -27,26 +27,41 @@ AREAS = {
         ('Manage button', (1032, 78, 1150, 120), 'any'),
         ('inventory size (expansion)', (904, 78, 1032, 120), 'any'),
         ('special tab icon', (680, 88, 768, 128), 'any'),
+        ('sell icon of the artifact panel', (1060, 410, 1122, 464), 'any'),
     ],
     'storage': [
         ('Manage button', (516, 128, 644, 174), 'any'),
         ('storage size (expansion)', (388, 128, 516, 174), 'any'),
+        ('inventory side of the storage (choosing there would store a piece)', (760, 172, 1175, 661), 'any'),
+        ('inventory size (expansion)', (1030, 128, 1160, 172), 'any'),
     ],
     'equip': [
         ('lock of the equipped piece', (14, 80, 44, 112), 'any'),
         ('lock of the selected piece', (422, 80, 452, 112), 'any'),
         ('locks in the gear list', (834, 118, 874, 661), 'any'),
-        ('modify icon', (342, 186, 402, 236), 'any'),
-        ('Modify / Enhance button', (212, 532, 404, 584), 'word'),
-        ('Modify / Enhance button', (620, 532, 810, 584), 'word'),
+        ('modify icon', (348, 190, 394, 232), 'any'),
+        ('Modify / Enhance button', (208, 512, 408, 588), 'word'),
+        ('Modify / Enhance button', (608, 512, 812, 588), 'word'),
+        ('padlock mark on the artifact card', (56, 88, 96, 124), 'any'),
         ('equipment count (expansion)', (1016, 78, 1160, 120), 'any'),
     ],
     'hero': [                       # the slot / artifact pop-up on the hero page
         ('lock button', (694, 58, 744, 102), 'any'),
         ('share button', (643, 58, 694, 102), 'any'),
         ('sell / extract / store / reset icons', (434, 458, 690, 505), 'any'),
-        ('Modify button', (634, 512, 736, 556), 'word'),
+        ('Modify / Enhance button', (628, 508, 742, 560), 'word'),
         ('padlock mark on the piece', (424, 60, 454, 94), 'any'),
+        ('sell icon of the artifact pop-up', (688, 320, 744, 374), 'any'),
+    ],
+    'heropage': [                   # the hero page itself (checked only once the page is confirmed)
+        ('Manage Equipment', (488, 545, 570, 622), 'any'),
+        ('Equip All', (588, 545, 658, 622), 'any'),        # its label row is left out: "Tap to close" sits there
+        ('Unequip All', (682, 545, 760, 648), 'any'),
+        ('Hero Transmission', (972, 588, 1162, 642), 'any'),
+        ('gear shortcut icon', (398, 552, 452, 602), 'any'),
+        ('gear shortcut icon', (796, 552, 848, 602), 'any'),
+        ('hero lock', (1136, 228, 1175, 600), 'any'),
+        ('hero slots (expansion)', (1062, 68, 1160, 104), 'any'),
     ],
 }
 
@@ -70,13 +85,16 @@ def letters(text):
 
 
 def screen_of(title):
-    """Which forbidden-area set applies, from the screen title (OCR text)."""
+    """Which forbidden-area set applies, from the screen title (OCR text). 'unknown' when nothing was read:
+    then every forbidden area of every screen counts."""
     t = letters(title)
-    if 'inventory' in t:
+    if not t:
+        return 'unknown'
+    if 'nvento' in t or 'invent' in t:              # "Inventory", also misread as "lnventory"
         return 'inventory'
-    if 'storage' in t:
+    if 'torage' in t:
         return 'storage'
-    if 'equip' in t and len(t) <= 7:
+    if 'quip' in t and len(t) <= 7:
         return 'equip'
     return 'hero'
 
@@ -87,17 +105,28 @@ def hits(x, y):
             for name, (x0, y0, x1, y1), kind in areas if x0 <= x < x1 and y0 <= y < y1]
 
 
-def refused(screen, x, y, words=None):
+FILTER_LEFT = 360        # the Equip screen's filter window covers the buttons right of this while it is open
+
+
+def refused(screen, x, y, words=None, filter_open=False):
     """Why a click at (x, y) on `screen` is refused, or None. `words`: the OCR words under the click
-    (only needed for 'word' areas)."""
-    for name, (x0, y0, x1, y1), kind in AREAS.get(screen, []):
+    (only needed for 'word' areas). `filter_open`: the Equip screen's filter window is open (its "Display Format"
+    heading was read), so the Modify / Enhance buttons it covers can't be hit. On an 'unknown' screen every
+    screen's areas apply."""
+    areas = ([a for sc, lst in AREAS.items() if sc != 'heropage' for a in lst] if screen == 'unknown'
+             else AREAS.get(screen, []))
+    for name, (x0, y0, x1, y1), kind in areas:
         if not (x0 <= x < x1 and y0 <= y < y1):
             continue
         if kind == 'any':
             return name
-        found = {letters(w) for w in (words or [])}
-        if found & DANGER_WORDS or not found & SAFE_WORDS:
-            return name                  # a Modify button, or nothing readable: never guess
+        found = {letters(w) for w in (words or [])} - {''}
+        danger = any(w.startswith(d) for w in found for d in DANGER_WORDS)
+        safe = any(s in w for w in found for s in SAFE_WORDS if len(s) >= 4) or found & SAFE_WORDS
+        if filter_open and screen == 'equip' and x >= FILTER_LEFT:
+            safe = True                  # under the filter window (unless "Modify" itself was read)
+        if danger or not safe:
+            return name                  # a Modify / Enhance button, or nothing readable: never guess
     return None
 
 
@@ -111,11 +140,11 @@ def dialog_refused(text, allow=()):
 # ---- lock watch ----------------------------------------------------------------------------------
 # For each gear panel: the lock (a white button / white padlock while the piece is locked) and a part of
 # the panel that shows which piece it is (the same piece has the same picture there).
-LOCK_PANELS = {
-    'inventory panel': {'lock': (1074, 152, 1112, 184), 'piece': (880, 128, 1012, 205)},    # the name, not the
-    'hero pop-up': {'lock': (699, 64, 737, 96), 'piece': (512, 68, 640, 148)},              # icon's padlock mark
-    'selected piece': {'lock': (428, 86, 446, 104), 'piece': (455, 92, 650, 175)},      # picture and name
-    'equipped piece': {'lock': (20, 86, 38, 104), 'piece': (48, 92, 242, 175)},
+LOCK_PANELS = {      # 'piece': the name and the stat lines (not the icon: its padlock mark changes with the lock)
+    'inventory panel': {'lock': (1074, 152, 1112, 184), 'piece': [(880, 128, 1012, 205), (790, 290, 1145, 440)]},
+    'hero pop-up': {'lock': (699, 64, 737, 96), 'piece': [(512, 68, 640, 148), (430, 212, 750, 370)]},
+    'selected piece': {'lock': (428, 86, 446, 104), 'piece': [(455, 92, 650, 175), (430, 255, 810, 400)]},
+    'equipped piece': {'lock': (20, 86, 38, 104), 'piece': [(48, 92, 242, 175), (25, 255, 400, 400)]},
 }
 
 
@@ -140,14 +169,16 @@ def lock_states(rgb_of):
     for panel, spots in LOCK_PANELS.items():
         white, mean = _stats(rgb_of(spots['lock'], 1))
         locked = True if white > .25 else False if white < .04 else None
-        out[panel] = (locked, _small(rgb_of(spots['piece'], 2)))
+        out[panel] = (locked, b''.join(_small(rgb_of(box, 2)) for box in spots['piece']))
     return out
 
 
-def same_picture(a, b, tolerance=6.0):
+def same_picture(a, b, changed=50, share=.01):
+    """The same piece: under 1% of the sampled pixels changed by more than `changed`. (A different piece, even
+    one of the same name, changes 5% or more: its stat lines differ.)"""
     if not a or len(a) != len(b):
         return False
-    return sum(abs(p - q) for p, q in zip(a, b)) / len(a) <= tolerance
+    return sum(1 for p, q in zip(a, b) if abs(p - q) > changed) < share * len(a)
 
 
 def unlocked_since(before, after):
