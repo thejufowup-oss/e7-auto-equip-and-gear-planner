@@ -2,8 +2,7 @@
 
 ![E7 Gear Planner banner: an Epic Seven character lying in the snow](docs/banner.png)
 
-Plan gear for your Epic Seven characters, find the best builds from the gear you
-own, and have them equipped in the game for you. Everything runs on your own PC.
+A gear planner for Epic Seven based off of Fribbels with built-in auto-equip and batch account gearing.
 
 An unofficial fan tool for **Epic Seven on PC (Windows)**. It isn't affiliated
 with Smilegate or with Fribbels' optimizer.
