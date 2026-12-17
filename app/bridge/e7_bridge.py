@@ -635,7 +635,11 @@ class Game:
         return rgb_of
 
     def lock_watch(self):
-        """Stop if a piece that was locked before the last click now shows as unlocked."""
+        """Stop if a piece that was locked before the last click now shows as unlocked. Off while scanning: reads go
+        through many locked and unlocked pieces, artifacts and EEs in a row, and the button guard still holds."""
+        if not getattr(self, 'watch_locks', True):
+            self.locks_before = None
+            return
         now = guard.lock_states(self._rgb_frame(Frame(self.hwnd)))
         flipped = guard.unlocked_since(getattr(self, 'locks_before', None), now)
         self.locks_before = now
@@ -3218,12 +3222,14 @@ def main():
                 if 'plan' in command or 'equip' in command:
                     heartbeat(True, True)
                     result.update(run_plan(game, command.get('equip') or command['plan'], ident, bool(command.get('dry'))))
-                elif 'scanhero' in command:
+                elif 'scanhero' in command or 'invscan' in command:
                     heartbeat(True, True)
-                    result.update(run_scan(game, command['scanhero'], ident))
-                elif 'invscan' in command:
-                    heartbeat(True, True)
-                    result.update(run_invscan(game, command['invscan'], ident))
+                    game.watch_locks = False                   # scans only look; the button guard stays on
+                    try:
+                        result.update(run_scan(game, command['scanhero'], ident) if 'scanhero' in command
+                                      else run_invscan(game, command['invscan'], ident))
+                    finally:
+                        game.watch_locks = True
                 else:
                     result['log'] = run_actions(game, command.get('actions', []))
             except Stop as error:

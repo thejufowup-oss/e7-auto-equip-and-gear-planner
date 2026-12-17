@@ -1258,6 +1258,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, dict(UPDATES.check(bool(req.get('force'))), ok=True))
             ok, msg = UPDATES.install()
             return self._send(200 if ok else 409, dict(UPDATES.status(), ok=ok, error=msg or None))
+        if self.path == '/fribbels/export':          # the planner's gear in Fribbels' save format, next to its autosave
+            length = min(self._clen(), 200_000_000)
+            body = self.rfile.read(length).decode('utf-8', 'replace') if length else ''
+            try:
+                data = _obj(body)
+            except ValueError:
+                return self._send(400, {'ok': False, 'error': 'not JSON'})
+            if not isinstance(data.get('items'), list) or not isinstance(data.get('heroes'), list):
+                return self._send(400, {'ok': False, 'error': 'not Fribbels data'})
+            try:
+                os.makedirs(SAVES, exist_ok=True)
+                target = os.path.join(SAVES, 'planner-export.json')      # never autosave.json: Fribbels writes that one
+                tmp = target + '.tmp'
+                with open(tmp, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, separators=(',', ':'))
+                os.replace(tmp, target)
+            except OSError as error:
+                return self._send(200, {'ok': False, 'error': str(error)})
+            return self._send(200, {'ok': True, 'path': target})
         if self.path == '/inventory/unstore':        # pieces the gearer took out of the Equipment Storage
             length = min(self._clen(), 200000)
             body = self.rfile.read(length).decode('utf-8', 'replace') if length else ''
